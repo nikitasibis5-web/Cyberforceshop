@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cyberforce.shop | Мощные ПК</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%2310b981' stroke-width='4'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='28' fill='%2310b981' text-anchor='middle' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #030807;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #e2e8f0;
+      line-height: 1.5;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .bg-grid {
+      position: fixed; top:0; left:0; width:100%; height:100%;
+      background-image: linear-gradient(rgba(16,185,129,0.06) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(16,185,129,0.06) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridShift 35s linear infinite;
+      z-index: -2;
+    }
+    @keyframes gridShift { 0%{transform:translate(0,0);} 100%{transform:translate(60px,60px);} }
+    .particles {
+      position: fixed; top:0; left:0; width:100%; height:100%; z-index: -1;
+      background: radial-gradient(circle at 30% 40%, rgba(16,185,129,0.08) 0%, transparent 50%),
+                  radial-gradient(circle at 70% 70%, rgba(16,185,129,0.05) 0%, transparent 50%);
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    header {
+      background: rgba(4,12,10,0.85); backdrop-filter: blur(25px);
+      border-bottom: 1px solid rgba(16,185,129,0.25); box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      position: sticky; top:0; z-index:100; padding: 14px 0;
+    }
+    .header-inner { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px; }
+    .logo {
+      font-weight:900; font-size:2rem; color:#10b981; letter-spacing: 3px;
+    }
+    .nav-links { display:flex; gap:25px; align-items:center; flex-wrap:wrap; }
+    .nav-links a {
+      color: #94a3b8; text-decoration: none; font-size:0.8rem; font-weight:600; text-transform:uppercase;
+      padding:5px 0; border-bottom:2px solid transparent; transition:0.3s;
+    }
+    .nav-links a:hover { color:#fff; border-bottom-color:#10b981; }
+    .cart-icon-wrapper { position:relative; cursor:pointer; font-size:1.7rem; color:#34d399; }
+    #cart-count {
+      position:absolute; top:-10px; right:-14px; background:#ef4444; color:#fff;
+      font-size:0.65rem; font-weight:bold; border-radius:50%; width:20px; height:20px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .user-btn {
+      background: transparent; border:1px solid #10b981; color:#10b981;
+      padding:8px 20px; border-radius:20px; font-size:0.8rem; cursor:pointer; transition:0.3s;
+    }
+    .user-btn:hover { background:#10b981; color:#000; }
+    .modal {
+      position:fixed; top:0; left:0; width:100%; height:100%;
+      background:rgba(0,0,0,0.85); z-index:2000;
+      display:flex; align-items:center; justify-content:center;
+      visibility:hidden; opacity:0; transition:0.3s;
+    }
+    .modal.active { visibility:visible; opacity:1; }
+    .modal-content {
+      background:rgba(10,22,18,0.95); border:1px solid rgba(16,185,129,0.25); border-radius:24px;
+      padding:30px; width:400px; max-width:90vw;
+    }
+    .modal-content h2 { margin-bottom:20px; color:#34d399; }
+    .modal-content input {
+      margin:10px 0; background:#0a1811; border:1px solid rgba(16,185,129,0.3);
+      color:#fff; padding:14px; width:100%; border-radius:12px;
+    }
+    .modal-content button {
+      width:100%; margin-top:10px; padding:14px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      border:none; color:#fff; border-radius:12px; font-weight:700; cursor:pointer;
+    }
+    .toggle-link { margin-top:15px; color:#10b981; cursor:pointer; text-align:center; font-size:0.9rem; }
+    .error-msg { color:#ef4444; font-size:0.9rem; margin-top:5px; }
+    .hero { padding:100px 0 80px; text-align:center; }
+    .hero h1 { font-size:4rem; font-weight:900; color:#fff; text-shadow:0 0 30px #10b981; margin-bottom:20px; }
+    .hero p { font-size:1.2rem; max-width:650px; margin:0 auto 35px; color:#a7f3d0; }
+    .cyber-btn {
+      background: transparent; border:2px solid #10b981; color:#10b981;
+      padding:14px 38px; font-size:1rem; font-weight:700; text-transform:uppercase; cursor:pointer;
+      transition:0.3s; margin:10px; border-radius:50px;
+    }
+    .cyber-btn:hover { background:#10b981; color:#000; }
+    section { padding:70px 0; }
+    .section-title {
+      font-size:2.5rem; text-align:center; margin-bottom:40px; color:#fff; text-shadow:0 0 15px #10b981;
+    }
+    .builds-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap:24px; margin-top:20px; }
+    .build-card {
+      background: rgba(10,22,18,0.85); border:1px solid rgba(16,185,129,0.2);
+      border-radius:20px; padding:26px 22px; cursor:pointer;
+      transition: all 0.35s ease; backdrop-filter:blur(20px);
+      box-shadow:0 8px 25px rgba(0,0,0,0.5);
+    }
+    .build-card:hover { transform:translateY(-6px); border-color:#10b981; }
+    .build-card.selected { border-color:#10b981; background:rgba(16,185,129,0.15); }
+    .build-card h4 { font-size:1.2rem; color:#fff; margin-bottom:8px; }
+    .build-card .spec { color:#94a3b8; font-size:0.9rem; margin-bottom:12px; }
+    .build-card .price { font-size:1.4rem; font-weight:bold; color:#34d399; }
+    .selected-info {
+      margin-top:30px; padding:24px; background:rgba(16,185,129,0.08);
+      border:1px solid #10b981; border-radius:18px; text-align:center; display:none;
+    }
+    .custom-box, .support-box {
+      background: rgba(10,22,18,0.85); border:1px solid rgba(16,185,129,0.2);
+      border-radius:22px; padding:36px; backdrop-filter:blur(20px);
+    }
+    textarea, input[type="text"], input[type="email"], input[type="password"] {
+      width:100%; padding:14px; margin:10px 0;
+      background:#0a1811; border:1px solid rgba(16,185,129,0.3);
+      color:#f1f5f9; border-radius:14px;
+    }
+    .checkbox-label { display:flex; align-items:center; gap:8px; color:#94a3b8; margin:10px 0; }
+    .cart-panel {
+      position:fixed; top:0; right:-450px; width:420px; max-width:90vw;
+      height:100vh; background:rgba(4,10,8,0.95); backdrop-filter:blur(35px);
+      border-left:1px solid #10b981; z-index:1000;
+      transition:right 0.4s; display:flex; flex-direction:column; padding:30px 24px; overflow-y:auto;
+    }
+    .cart-panel.active { right:0; }
+    .cart-panel h3 { color:#34d399; margin-bottom:20px; }
+    .cart-item { display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid rgba(16,185,129,0.2); }
+    .cart-total { font-size:1.5rem; font-weight:bold; color:#34d399; margin:20px 0; }
+    .overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:999; display:none; }
+    .overlay.active { display:block; }
+    footer { text-align:center; padding:30px; color:#94a3b8; border-top:1px solid rgba(16,185,129,0.2); }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+<div class="bg-grid"></div><div class="particles"></div>
+<div class="overlay" id="overlay"></div>
+
+<!-- Модальное окно входа -->
+<div class="modal" id="auth-modal">
+  <div class="modal-content">
+    <h2 id="modal-title">Вход</h2>
+    <input type="email" id="auth-email" placeholder="Email">
+    <input type="password" id="auth-password" placeholder="Пароль">
+    <div class="error-msg" id="auth-error"></div>
+    <button id="auth-action">Войти</button>
+    <div class="toggle-link" id="toggle-auth">Нет аккаунта? <span style="color:#10b981;">Создать</span></div>
+  </div>
+</div>
+
+<!-- Корзина -->
+<div class="cart-panel" id="cart-panel">
+  <h3>КОРЗИНА</h3>
+  <div id="cart-items"></div>
+  <div class="cart-total" id="cart-total">0 ₽</div>
+  <button class="cyber-btn" id="clear-cart" style="margin-bottom:10px;">Очистить</button>
+  <button class="cyber-btn" id="checkout-btn" style="margin-bottom:10px;">Оформить заказ</button>
+  <p style="font-size:0.8rem; color:#94a3b8;" id="auth-warning">⚠️ Для заказа необходимо войти</p>
+</div>
+
+<header>
+  <div class="container header-inner">
+    <div class="logo">CYBERFORCE</div>
+    <nav class="nav-links">
+      <a href="#">Главная</a><a href="#builds">Сборки</a><a href="#custom">Свой ПК</a><a href="#support">Поддержка</a>
+      <div class="cart-icon-wrapper" id="cart-icon">🛒<span id="cart-count">0</span></div>
+      <button class="user-btn" id="user-btn">👤 Войти</button>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <h1>КИБЕР-МОЩЬ</h1>
+    <p>Высокопроизводительные ПК с уникальной услугой модернизации.</p>
+    <button class="cyber-btn" onclick="document.getElementById('builds').scrollIntoView()">Готовые сборки</button>
+    <button class="cyber-btn" onclick="document.getElementById('custom').scrollIntoView()">Свой ПК</button>
+  </div>
+</section>
+
+<section id="builds">
+  <div class="container" style="text-align:center;">
+    <h2 class="section-title">ГОТОВЫЕ СБОРКИ</h2>
+    <div class="builds-grid" id="all-builds-grid"></div>
+    <div class="selected-info" id="all-selected-info">
+      <p>Выбрано: <strong id="all-selected-name" style="color:#34d399;"></strong></p>
+      <p style="font-size:1.5rem; margin-top:8px; color:#34d399;" id="all-selected-price">0 ₽</p>
+      <button class="cyber-btn" id="add-all-to-cart">Добавить в корзину</button>
+    </div>
+  </div>
+</section>
+
+<section id="custom">
+  <div class="container" style="text-align:center;">
+    <h2 class="section-title">СВОЙ ПК НА ЗАКАЗ</h2>
+    <div class="custom-box">
+      <p style="color:#34d399; margin-bottom:10px;">✏️ Опишите комплектующие</p>
+      <textarea id="custom-pc-text" rows="4" placeholder="Например: Intel i9 14900K, RTX 4090, 64 ГБ DDR5..."></textarea>
+      <div class="checkbox-label"><input type="checkbox" id="disable-autocorrect"> <label>Отключить автоисправление</label></div>
+      <button class="cyber-btn" id="add-custom-to-cart">Добавить в корзину</button>
+      <p id="corrected-preview" style="margin-top:10px; color:#94a3b8;"></p>
+    </div>
+  </div>
+</section>
+
+<section id="support">
+  <div class="container" style="text-align:center;">
+    <h2 class="section-title">ПОДДЕРЖКА</h2>
+    <div class="support-box">
+      <form id="support-form" action="https://formspree.io/f/mlgqzjwb" method="POST">
+        <input type="text" name="name" placeholder="Ваше имя" required>
+        <input type="email" name="email" placeholder="Email для ответа" required>
+        <textarea name="message" rows="4" placeholder="Опишите вопрос..." required></textarea>
+        <button type="submit" class="cyber-btn" style="width:100%;">Отправить</button>
+        <p style="text-align:center; margin-top:12px; color:#94a3b8;">Письмо придёт на cyberforceshop@gmail.com</p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">© 2026 Cyberforce.shop</div>
+</footer>
+
+<script>
+// Проверка загрузки Firebase
+if (typeof firebase === 'undefined') {
+  document.body.innerHTML = '<h1 style="color:red;text-align:center;margin-top:50px;">Firebase SDK не загрузился.<br>Проверь подключение к интернету.</h1>';
+} else {
+  (function() {
+    // Инициализация Firebase
+    firebase.initializeApp({
+      apiKey: "AIzaSyDkxC0QXoH3BLCDBeZG5Np9CJd2bEMqrT8",
+      authDomain: "cyberforceshop-71e95.firebaseapp.com",
+      projectId: "cyberforceshop-71e95",
+      storageBucket: "cyberforceshop-71e95.firebasestorage.app",
+      messagingSenderId: "990460837716",
+      appId: "1:990460837716:web:8998c87302e0b2922e12c1"
+    });
+    var auth = firebase.auth();
+
+    // UI элементы
+    var modal = document.getElementById('auth-modal');
+    var userBtn = document.getElementById('user-btn');
+    var authAction = document.getElementById('auth-action');
+    var toggleAuth = document.getElementById('toggle-auth');
+    var authError = document.getElementById('auth-error');
+    var modalTitle = document.getElementById('modal-title');
+    var isLoginMode = true;
+
+    toggleAuth.addEventListener('click', function(e) {
+      if (e.target.tagName === 'SPAN') {
+        isLoginMode = !isLoginMode;
+        modalTitle.textContent = isLoginMode ? 'Вход' : 'Регистрация';
+        authAction.textContent = isLoginMode ? 'Войти' : 'Создать аккаунт';
+        toggleAuth.innerHTML = isLoginMode ? 'Нет аккаунта? <span style="color:#10b981;">Создать</span>' : 'Уже есть аккаунт? <span style="color:#10b981;">Войти</span>';
+        authError.textContent = '';
+      }
+    });
+
+    userBtn.addEventListener('click', function() {
+      if (auth.currentUser) auth.signOut();
+      else modal.classList.add('active');
+    });
+
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) modal.classList.remove('active');
+    });
+
+    authAction.addEventListener('click', function() {
+      var email = document.getElementById('auth-email').value.trim();
+      var password = document.getElementById('auth-password').value.trim();
+      authError.textContent = '';
+      if (!email || !password) {
+        authError.textContent = 'Заполни email и пароль';
+        return;
+      }
+      var promise;
+      if (isLoginMode) promise = auth.signInWithEmailAndPassword(email, password);
+      else promise = auth.createUserWithEmailAndPassword(email, password);
+      promise.then(function() {
+        modal.classList.remove('active');
+        document.getElementById('auth-email').value = '';
+        document.getElementById('auth-password').value = '';
+      }).catch(function(error) {
+        var msg = error.message;
+        if (error.code === 'auth/operation-not-allowed') msg = 'Вход по email/паролю не включён.';
+        else if (error.code === 'auth/network-request-failed') msg = 'Сетевая ошибка. Открой сайт через http://localhost';
+        authError.textContent = msg;
+      });
+    });
+
+    auth.onAuthStateChanged(function(user) {
+      if (user) {
+        userBtn.innerHTML = '👤 ' + user.email.split('@')[0];
+        document.getElementById('auth-warning').style.display = 'none';
+      } else {
+        userBtn.innerHTML = '👤 Войти';
+        document.getElementById('auth-warning').style.display = 'block';
+      }
+    });
+
+    // Корзина
+    var cart = JSON.parse(localStorage.getItem('cyberCart') || '[]');
+    function saveCart() { localStorage.setItem('cyberCart', JSON.stringify(cart)); }
+    function updateCartUI() {
+      document.getElementById('cart-count').textContent = cart.reduce(function(s, i) { return s + i.qty; }, 0);
+      var html = '';
+      cart.forEach(function(item, idx) {
+        html += '<div class="cart-item"><span>' + item.name + ' (x' + item.qty + ')</span><span>' + (item.price * item.qty).toLocaleString() + ' ₽</span><button onclick="removeFromCart(' + idx + ')" style="color:red;background:none;border:none;cursor:pointer;">X</button></div>';
+      });
+      document.getElementById('cart-items').innerHTML = html;
+      document.getElementById('cart-total').textContent = cart.reduce(function(s, i) { return s + i.price * i.qty; }, 0).toLocaleString() + ' ₽';
+    }
+    window.removeFromCart = function(idx) {
+      cart.splice(idx, 1);
+      saveCart();
+      updateCartUI();
+    };
+    function addToCart(name, price) {
+      var existing = cart.find(function(i) { return i.name === name; });
+      if (existing) existing.qty++;
+      else cart.push({ name: name, price: price, qty: 1 });
+      saveCart();
+      updateCartUI();
+      document.getElementById('cart-panel').classList.add('active');
+      document.getElementById('overlay').classList.add('active');
+    }
+
+    document.getElementById('cart-icon').addEventListener('click', function() {
+      document.getElementById('cart-panel').classList.toggle('active');
+      document.getElementById('overlay').classList.toggle('active');
+    });
+    document.getElementById('overlay').addEventListener('click', function() {
+      document.getElementById('cart-panel').classList.remove('active');
+      document.getElementById('overlay').classList.remove('active');
+    });
+    document.getElementById('clear-cart').addEventListener('click', function() {
+      cart = [];
+      saveCart();
+      updateCartUI();
+    });
+
+    // Оформление заказа
+    document.getElementById('checkout-btn').addEventListener('click', function() {
+      if (cart.length === 0) { alert('Корзина пуста'); return; }
+      if (!auth.currentUser) {
+        alert('Для оформления заказа необходимо войти.');
+        modal.classList.add('active');
+        return;
+      }
+      var email = auth.currentUser.email;
+      var total = cart.reduce(function(s, i) { return s + i.price * i.qty; }, 0);
+      var itemsList = cart.map(function(i) { return i.name + ' x' + i.qty + ' - ' + (i.price*i.qty).toLocaleString() + '₽'; }).join('\n');
+      var message = 'Заказ от: ' + email + '\nСумма: ' + total.toLocaleString() + '₽\nТовары:\n' + itemsList;
+      fetch('https://formspree.io/f/mlgqzjwb', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ email: email, message: message, _subject: 'Новый заказ Cyberforce' })
+      }).then(function(response) {
+        if (response.ok) {
+          alert('Заказ оформлен! Мы свяжемся с вами.');
+          cart = [];
+          saveCart();
+          updateCartUI();
+        } else {
+          alert('Ошибка отправки заказа.');
+        }
+      }).catch(function() {
+        alert('Сетевая ошибка.');
+      });
+    });
+
+    // Готовые сборки
+    var builds = [
+      { name: "Ультра-бюджет", spec: "Intel Atom / 2GB / 80GB HDD", price: 5000 },
+      { name: "Базовый офисный", spec: "Celeron / 8GB / 240GB SSD", price: 5800 },
+      { name: "Домашний", spec: "Pentium / 8GB / 480GB SSD", price: 8900 },
+      { name: "Мини-ПК", spec: "i3-N305 / 16GB / 1TB NVMe", price: 12000 },
+      { name: "Стартовый игровой", spec: "i5-6400 / GTX 1050 Ti", price: 19900 },
+      { name: "Игровой 1080p", spec: "i5-10400F / RTX 2060", price: 35500 },
+      { name: "Киберспорт", spec: "i5-11400F / RTX 3050", price: 45000 },
+      { name: "Игровой 1440p", spec: "i5-12600KF / RTX 3060 Ti", price: 62000 },
+      { name: "Игровой PRO", spec: "i7-12700K / RTX 3070 Ti", price: 85000 },
+      { name: "Игровой MAX", spec: "i7-13700K / RTX 4070 Super", price: 115000 },
+      { name: "Игровой 4K", spec: "i9-14900K / RTX 4080 Super", price: 210000 },
+      { name: "MONSTER", spec: "Ryzen 9 7950X / RTX 4090", price: 350000 }
+    ];
+    var grid = document.getElementById('all-builds-grid');
+    var selectedBuild = null;
+    builds.forEach(function(b) {
+      var card = document.createElement('div');
+      card.className = 'build-card';
+      card.innerHTML = '<h4>' + b.name + '</h4><p class="spec">' + b.spec + '</p><p class="price">' + b.price.toLocaleString() + ' ₽</p>';
+      card.addEventListener('click', function() {
+        var allCards = document.querySelectorAll('.build-card');
+        allCards.forEach(function(c) { c.classList.remove('selected'); });
+        card.classList.add('selected');
+        selectedBuild = b;
+        document.getElementById('all-selected-name').textContent = b.name + ' — ' + b.spec;
+        document.getElementById('all-selected-price').textContent = b.price.toLocaleString() + ' ₽';
+        document.getElementById('all-selected-info').style.display = 'block';
+      });
+      grid.appendChild(card);
+    });
+    document.getElementById('add-all-to-cart').addEventListener('click', function() {
+      if (selectedBuild) addToCart(selectedBuild.name, selectedBuild.price);
+      else alert('Выберите сборку');
+    });
+
+    // Кастомный ПК
+    var customText = document.getElementById('custom-pc-text');
+    var disableCheck = document.getElementById('disable-autocorrect');
+    var preview = document.getElementById('corrected-preview');
+    function autoCorrect(text) {
+      var r = text;
+      r = r.replace(/интел\s*кор\s*ай(\d+)/gi, 'Intel Core i$1');
+      r = r.replace(/райзен\s*(\d+)/gi, 'Ryzen $1');
+      r = r.replace(/нвидиа/gi, 'NVIDIA');
+      r = r.replace(/проц/gi, 'Процессор');
+      r = r.replace(/видюха/gi, 'Видеокарта');
+      r = r.replace(/оперативка/gi, 'Оперативная память');
+      r = r.replace(/куллер/gi, 'Кулер');
+      r = r.replace(/мамка/gi, 'Материнская плата');
+      r = r.replace(/бп\s*(\d+)/gi, 'Блок питания $1W');
+      r = r.replace(/водянка/gi, 'Жидкостное охлаждение');
+      return r;
+    }
+    document.getElementById('add-custom-to-cart').addEventListener('click', function() {
+      var raw = customText.value.trim();
+      if (!raw) { alert('Опишите комплектующие'); return; }
+      var final = disableCheck.checked ? raw : autoCorrect(raw);
+      addToCart('Кастом: ' + final, 0);
+      preview.textContent = 'Добавлено (цена уточняется)';
+    });
+
+    updateCartUI();
+  })();
+}
+</script>
+</body>
+</html>
