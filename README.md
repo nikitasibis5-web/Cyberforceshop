@@ -84,3 +84,10 @@ Workflow `.github/workflows/package-windows.yml` использует **self-hos
 Зарегистрируйте свой Windows-компьютер как runner с labels `self-hosted`, `windows`, `ue5-6`; при нестандартном пути к движку задайте repository variable `UE_ROOT`. Затем откройте Actions → Package Северный Контур for Windows → Run workflow. Готовая папка появится в Artifacts запуска.
 
 **Важно:** это подготовленный pipeline, а не уже собранный бинарник. В репозитории пока нет подтверждённого успешного cook/package на UE 5.6; сборка может выявить ошибки C++ или нехватку игровых ресурсов/карт. Самостоятельная папка игры после упаковки будет содержать EXE и необходимые файлы рядом с ним — нельзя распространять только один EXE.
+
+
+## Временная браузерная версия
+
+В репозитории есть отдельный HTML-прототип: [web/index.html](web/index.html). Он открывает интерактивную карту настоящего Новосибирска на данных OpenStreetMap, позволяет ездить по карте с клавиатуры или экранными кнопками, показывает скорость, координаты и простые тестовые задания. Это временный 2D web-прототип, а не готовая замена планируемой 3D-игре на Unreal Engine.
+
+Для публикации настроен workflow GitHub Pages: `.github/workflows/deploy-web.yml`. После успешного запуска адрес сайта будет показан в GitHub Actions → Deploy browser prototype → Deploy. Если GitHub Pages ещё не разрешён в настройках репозитория, один раз выберите Settings → Pages → Build and deployment → Source: GitHub Actions.
