@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - Enterable building greyboxes
+
+- Replaced solid building proxy cubes with wall-based shells and street-level entrance openings.
+- Added collidable interior floor slabs for each generated level.
+- Added simple walkable stair flights between levels in sufficiently large buildings.
+- Updated documentation to clarify the current interior and footprint limitations.
+
 ## 0.2.0 - OpenStreetMap foundation
 
 - Added an Overpass downloader for Novosibirsk road and building ways.
