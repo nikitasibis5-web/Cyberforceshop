@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 - Safer OSM polygon validation
+
+- Rejects a building polygon component when its exterior ring is malformed, degenerate or has invalid coordinates.
+- Skips malformed/degenerate courtyard rings without discarding an otherwise valid exterior footprint.
+- Normalizes facade winding according to accepted ring order, not original source-ring index.
+- Validates Earcut output indices against the flattened vertex array before creating a mesh.
+- Static source review only; Unreal Engine compilation and in-editor validation remain outstanding.
+
 ## 0.9.0 - Courtyard-aware building geometry
 
 - Added Mapbox Earcut 3.x header-only triangulation dependency and preserved its ISC license.
