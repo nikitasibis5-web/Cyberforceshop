@@ -1,0 +1,42 @@
+name: Package Северный Контур for Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration
+        required: true
+        default: Shipping
+        type: choice
+        options:
+          - Shipping
+          - Development
+
+permissions:
+  contents: read
+
+jobs:
+  package-windows:
+    # Requires a Windows self-hosted runner with Unreal Engine 5.6 installed.
+    # Register it with the labels: self-hosted, windows, ue5-6
+    runs-on: [self-hosted, windows, ue5-6]
+    timeout-minutes: 360
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Package Windows build
+        shell: pwsh
+        env:
+          UE_ROOT: ${{ vars.UE_ROOT }}
+          BUILD_CONFIGURATION: ${{ inputs.configuration }}
+        run: |
+          ./Tools/PackageWindows.ps1 -Configuration "$env:BUILD_CONFIGURATION"
+
+      - name: Upload packaged game
+        uses: actions/upload-artifact@v4
+        with:
+          name: Severny-Kontur-Windows-${{ inputs.configuration }}
+          path: Build/Windows/
+          if-no-files-found: error
+          retention-days: 14
