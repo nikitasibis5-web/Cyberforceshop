@@ -10,4 +10,5 @@ class NOVOSIBIRSKOPENWORLD_API ANSGameMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ANSGameMode();
+    virtual void StartPlay() override;
 };
