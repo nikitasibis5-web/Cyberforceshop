@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "Games",
+  "Description": "Open-world action game set in a detailed recreation of Novosibirsk.",
+  "Modules": [
+    { "Name": "NovosibirskOpenWorld", "Type": "Runtime", "LoadingPhase": "Default" }
+  ]
+}
