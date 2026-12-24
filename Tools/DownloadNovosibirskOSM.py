@@ -48,6 +48,7 @@ def query_tile(bbox: tuple[float, float, float, float]) -> dict:
   way["highway"]({south},{west},{north},{east});
   way["building"]({south},{west},{north},{east});
   relation["building"]["type"="multipolygon"]({south},{west},{north},{east});
+  node["entrance"]({south},{west},{north},{east});
 );
 out tags geom;"""
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
@@ -150,6 +151,18 @@ def element_to_feature(element: dict) -> dict | None:
         if tags.get("type") == "multipolygon" and "building" in tags:
             return relation_multipolygon(element)
         return None
+    if element_type == "node":
+        if "entrance" not in tags:
+            return None
+        props = {
+            "osm_id": element.get("id"), "osm_type": "node", "kind": "entrance",
+            "name": tags.get("name", ""), "entrance": tags.get("entrance", ""),
+            "access": tags.get("access", ""), "wheelchair": tags.get("wheelchair", ""),
+        }
+        return {
+            "type": "Feature", "properties": props,
+            "geometry": {"type": "Point", "coordinates": [element["lon"], element["lat"]]},
+        }
     if element_type != "way":
         return None
     points = element.get("geometry", [])
@@ -242,7 +255,8 @@ def main() -> int:
     temporary = output.with_suffix(output.suffix + ".tmp")
     temporary.write_text(json.dumps(geojson, ensure_ascii=False), encoding="utf-8")
     temporary.replace(output)
-    print(f"Saved {output}: {roads} road ways, {buildings} building features.")
+    entrances = sum(f["properties"]["kind"] == "entrance" for f in features)
+    print(f"Saved {output}: {roads} road ways, {buildings} building features, {entrances} entrance nodes.")
     print("Multipolygon relation rings are stitched from their member ways; incomplete rings are skipped.")
     print("Attribution: © OpenStreetMap contributors, ODbL 1.0.")
     return 0
