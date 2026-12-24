@@ -228,6 +228,26 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     FVector(DoorWidth, Wall, Height - DoorHeight), TEXT("EntranceLintel"));
             }
 
+            // Simple walkable stair flights connect the generated interior levels.
+            if (FloorCount > 1 && Width > 700.0f && Depth > 700.0f)
+            {
+                constexpr int32 StepsPerFlight = 12;
+                const float StepRun = FMath::Min(75.0f, (Width - 400.0f) / StepsPerFlight);
+                const float StairDepth = FMath::Min(150.0f, Depth * 0.25f);
+                for (int32 Floor = 0; Floor < FloorCount - 1; ++Floor)
+                {
+                    for (int32 Step = 0; Step < StepsPerFlight; ++Step)
+                    {
+                        const float Rise = FloorHeight / StepsPerFlight;
+                        const float StepHeight = Rise * (Step + 1);
+                        const float X = -Width * 0.5f + 200.0f + StepRun * (Step + 0.5f);
+                        const float Y = Depth * 0.5f - StairDepth * 0.5f - 100.0f;
+                        AddBuildingPart(Center + FVector(X, Y, Floor * FloorHeight + StepHeight * 0.5f),
+                            FVector(StepRun + 4.0f, StairDepth, StepHeight), TEXT("InteriorStairStep"));
+                    }
+                }
+            }
+
             ++BuildingCount;
         }
     }
