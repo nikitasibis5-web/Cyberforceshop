@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 - Original game identity and mission framework
+
+- Established the original game identity: СЕВЕРНЫЙ КОНТУР.
+- Added a game design document defining the fictional setting, premise, gameplay loop and production principles.
+- Added a data-driven Unreal GameInstance mission subsystem with objective progress and Blueprint event notifications.
+- Added a first prologue mission concept as structured JSON.
+- Updated the README to distinguish the original game from its city-map technology prototype.
+- The mission framework and project have not yet been compiled in Unreal Engine.
+
+# Changelog
+
 ## 0.3.0 - Enterable building greyboxes
 
 - Replaced solid building proxy cubes with wall-based shells and street-level entrance openings.
