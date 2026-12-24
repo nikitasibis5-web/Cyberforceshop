@@ -8,7 +8,10 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "ThirdParty/earcut.hpp"
 #include "Algo/Reverse.h"
+#include <array>
+#include <vector>
 
 namespace
 {
@@ -266,52 +269,81 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 if (Levels > 0 && Levels < 80) Height = Levels * 320.0f;
             }
 
-            // Preserve each outer footprint instead of replacing it with an axis-aligned box.
-            // Polygon holes are still retained in GeoJSON but are not cut out of this first mesh pass.
-            TArray<TArray<TSharedPtr<FJsonValue>>> OuterRings;
+            // Build each Polygon component with all its rings. Ring zero is the
+            // exterior; following rings are courtyard voids (holes).
+            TArray<TArray<TArray<TSharedPtr<FJsonValue>>>> PolygonRings;
             if (GeometryType == TEXT("Polygon"))
             {
-                if ((*Coordinates)[0].IsValid())
-                    OuterRings.Add((*Coordinates)[0]->AsArray());
+                TArray<TArray<TSharedPtr<FJsonValue>>> Rings;
+                for (const TSharedPtr<FJsonValue>& RingValue : *Coordinates)
+                    Rings.Add(RingValue->AsArray());
+                PolygonRings.Add(MoveTemp(Rings));
             }
             else
             {
                 for (const TSharedPtr<FJsonValue>& PolygonValue : *Coordinates)
                 {
-                    const TArray<TSharedPtr<FJsonValue>> Rings = PolygonValue->AsArray();
-                    if (Rings.Num() > 0 && Rings[0].IsValid())
-                        OuterRings.Add(Rings[0]->AsArray());
+                    TArray<TArray<TSharedPtr<FJsonValue>>> Rings;
+                    for (const TSharedPtr<FJsonValue>& RingValue : PolygonValue->AsArray())
+                        Rings.Add(RingValue->AsArray());
+                    if (Rings.Num() > 0) PolygonRings.Add(MoveTemp(Rings));
                 }
             }
 
-            for (const TArray<TSharedPtr<FJsonValue>>& OuterRing : OuterRings)
+            for (const TArray<TArray<TSharedPtr<FJsonValue>>>& SourceRings : PolygonRings)
             {
-                if (OuterRing.Num() < 4) continue;
+                if (SourceRings.Num() == 0) continue;
+                std::vector<std::vector<std::array<double, 2>>> EarcutPolygon;
+                TArray<TArray<FVector2D>> MeshRings;
                 TArray<FVector2D> Footprint;
-                Footprint.Reserve(OuterRing.Num());
-                for (const TSharedPtr<FJsonValue>& PointValue : OuterRing)
+                for (int32 RingIndex = 0; RingIndex < SourceRings.Num(); ++RingIndex)
                 {
-                    const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
-                    if (Pair.Num() < 2) continue;
-                    const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
-                    const FVector2D Point(P.X, P.Y);
-                    if (Footprint.Num() == 0 || !Footprint.Last().Equals(Point, 1.0))
-                        Footprint.Add(Point);
-                }
-                if (Footprint.Num() > 2 && Footprint[0].Equals(Footprint.Last(), 1.0))
-                    Footprint.Pop();
-                if (Footprint.Num() < 3) continue;
+                    const auto& SourceRing = SourceRings[RingIndex];
+                    TArray<FVector2D> Ring;
+                    for (const TSharedPtr<FJsonValue>& PointValue : SourceRing)
+                    {
+                        const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
+                        if (Pair.Num() < 2) continue;
+                        const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
+                        const FVector2D Point(P.X, P.Y);
+                        if (Ring.Num() == 0 || !Ring.Last().Equals(Point, 1.0))
+                            Ring.Add(Point);
+                    }
+                    if (Ring.Num() > 2 && Ring[0].Equals(Ring.Last(), 1.0)) Ring.Pop();
+                    if (Ring.Num() < 3) continue;
 
-                TArray<int32> RoofTriangles;
-                if (!TriangulateFootprint(Footprint, RoofTriangles))
+                    // Earcut accepts either winding, but consistent winding makes facade
+                    // normals deterministic: exterior CCW, courtyard rings CW.
+                    const bool bShouldBeCCW = RingIndex == 0;
+                    if ((SignedArea(Ring) > 0.0) != bShouldBeCCW)
+                        Algo::Reverse(Ring);
+
+                    std::vector<std::array<double, 2>> EarcutRing;
+                    EarcutRing.reserve(Ring.Num());
+                    for (const FVector2D& Point : Ring)
+                    {
+                        EarcutRing.push_back({Point.X, Point.Y});
+                        Footprint.Add(Point);
+                    }
+                    EarcutPolygon.push_back(MoveTemp(EarcutRing));
+                    MeshRings.Add(MoveTemp(Ring));
+                }
+                if (MeshRings.Num() == 0 || EarcutPolygon.empty()) continue;
+
+                const std::vector<uint32_t> EarcutIndices = mapbox::earcut<uint32_t>(EarcutPolygon);
+                if (EarcutIndices.empty() || EarcutIndices.size() % 3 != 0)
                 {
-                    UE_LOG(LogTemp, Warning, TEXT("Skipping an OSM building: footprint cannot be triangulated."));
+                    UE_LOG(LogTemp, Warning, TEXT("Skipping an OSM building: Earcut could not triangulate its rings."));
                     continue;
                 }
+                TArray<int32> RoofTriangles;
+                RoofTriangles.Reserve(static_cast<int32>(EarcutIndices.size()));
+                for (const uint32_t Index : EarcutIndices)
+                    RoofTriangles.Add(static_cast<int32>(Index));
 
                 FVector2D Min2D(BIG_NUMBER, BIG_NUMBER);
                 FVector2D Max2D(-BIG_NUMBER, -BIG_NUMBER);
-                for (const FVector2D& Point : Footprint)
+                for (const FVector2D& Point : MeshRings[0])
                 {
                     Min2D.X = FMath::Min(Min2D.X, Point.X);
                     Min2D.Y = FMath::Min(Min2D.Y, Point.Y);
@@ -353,7 +385,7 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     }
                 };
 
-                // Ground floor, upper slabs and roof follow the real outer footprint.
+                // Hole-aware triangulation leaves real open courtyards through every slab.
                 for (int32 Floor = 0; Floor < FloorCount; ++Floor)
                     AddFloorSurface(Floor * FloorHeight, false);
                 AddFloorSurface(Height, false);
@@ -380,18 +412,18 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     Triangles.Add(Base); Triangles.Add(Base + 2); Triangles.Add(Base + 3);
                 };
 
-                // Match a surveyed OSM entrance node to the nearest footprint edge.
-                // No synthetic doorway is created when the source map has no entrance tag.
+                // A mapped doorway is only cut in the exterior ring. Inner rings become
+                // courtyard-facing walls, not extra entrances.
                 int32 DoorEdgeIndex = INDEX_NONE;
                 float DoorCenterT = 0.5f;
                 double BestEntranceDistanceSq = FMath::Square(450.0);
                 for (const FVector& Entrance : EntrancePoints)
                 {
                     const FVector2D E(Entrance.X, Entrance.Y);
-                    for (int32 EdgeIndex = 0; EdgeIndex < Footprint.Num(); ++EdgeIndex)
+                    for (int32 EdgeIndex = 0; EdgeIndex < MeshRings[0].Num(); ++EdgeIndex)
                     {
-                        const FVector2D& A = Footprint[EdgeIndex];
-                        const FVector2D& B = Footprint[(EdgeIndex + 1) % Footprint.Num()];
+                        const FVector2D& A = MeshRings[0][EdgeIndex];
+                        const FVector2D& B = MeshRings[0][(EdgeIndex + 1) % MeshRings[0].Num()];
                         const FVector2D AB = B - A;
                         const double LengthSq = AB.SizeSquared();
                         if (LengthSq < 1.0) continue;
@@ -408,26 +440,31 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     }
                 }
 
-                for (int32 I = 0; I < Footprint.Num(); ++I)
+                for (int32 RingIndex = 0; RingIndex < MeshRings.Num(); ++RingIndex)
                 {
-                    const FVector2D& A = Footprint[I];
-                    const FVector2D& B = Footprint[(I + 1) % Footprint.Num()];
-                    const float EdgeLength = static_cast<float>((B - A).Size());
-                    if (I == DoorEdgeIndex && EdgeLength > 220.0f && Height > 220.0f)
+                    const TArray<FVector2D>& Ring = MeshRings[RingIndex];
+                    for (int32 I = 0; I < Ring.Num(); ++I)
                     {
-                        const float HalfDoor = FMath::Min(90.0f, EdgeLength * 0.20f);
-                        const float HalfT = HalfDoor / EdgeLength;
-                        const float StartT = FMath::Clamp(DoorCenterT - HalfT, 0.0f, 1.0f);
-                        const float EndT = FMath::Clamp(DoorCenterT + HalfT, 0.0f, 1.0f);
-                        const FVector2D DoorA = FMath::Lerp(A, B, StartT);
-                        const FVector2D DoorB = FMath::Lerp(A, B, EndT);
-                        AddFacadeQuad(A, DoorA, 0.0f, Height);
-                        AddFacadeQuad(DoorB, B, 0.0f, Height);
-                        AddFacadeQuad(DoorA, DoorB, 220.0f, Height);
-                    }
-                    else
-                    {
-                        AddFacadeQuad(A, B, 0.0f, Height);
+                        const FVector2D& A = Ring[I];
+                        const FVector2D& B = Ring[(I + 1) % Ring.Num()];
+                        const float EdgeLength = static_cast<float>((B - A).Size());
+                        if (RingIndex == 0 && I == DoorEdgeIndex &&
+                            EdgeLength > 220.0f && Height > 220.0f)
+                        {
+                            const float HalfDoor = FMath::Min(90.0f, EdgeLength * 0.20f);
+                            const float HalfT = HalfDoor / EdgeLength;
+                            const float StartT = FMath::Clamp(DoorCenterT - HalfT, 0.0f, 1.0f);
+                            const float EndT = FMath::Clamp(DoorCenterT + HalfT, 0.0f, 1.0f);
+                            const FVector2D DoorA = FMath::Lerp(A, B, StartT);
+                            const FVector2D DoorB = FMath::Lerp(A, B, EndT);
+                            AddFacadeQuad(A, DoorA, 0.0f, Height);
+                            AddFacadeQuad(DoorB, B, 0.0f, Height);
+                            AddFacadeQuad(DoorA, DoorB, 220.0f, Height);
+                        }
+                        else
+                        {
+                            AddFacadeQuad(A, B, 0.0f, Height);
+                        }
                     }
                 }
 
