@@ -371,8 +371,6 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 ++BuildingCount;
             }
         }
-
-        }
     }
 
     if (RoadVertices.Num() > 0)
