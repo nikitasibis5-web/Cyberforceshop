@@ -166,6 +166,23 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
     Ground->SetMobility(EComponentMobility::Static);
     Ground->RegisterComponent();
 
+    // Entrance nodes are collected before building generation so feature ordering in
+    // the GeoJSON file does not affect whether a building receives a real mapped doorway.
+    TArray<FVector> EntrancePoints;
+    for (const TSharedPtr<FJsonValue>& FeatureValue : *Features)
+    {
+        const TSharedPtr<FJsonObject> Feature = FeatureValue->AsObject();
+        if (!Feature.IsValid()) continue;
+        const TSharedPtr<FJsonObject> Props = Feature->GetObjectField(TEXT("properties"));
+        const TSharedPtr<FJsonObject> Geo = Feature->GetObjectField(TEXT("geometry"));
+        if (!Props.IsValid() || !Geo.IsValid() ||
+            Props->GetStringField(TEXT("kind")) != TEXT("entrance") ||
+            Geo->GetStringField(TEXT("type")) != TEXT("Point")) continue;
+        const TArray<TSharedPtr<FJsonValue>> Point = Geo->GetArrayField(TEXT("coordinates"));
+        if (Point.Num() >= 2)
+            EntrancePoints.Add(GeoToLocal(Point[0]->AsNumber(), Point[1]->AsNumber()));
+    }
+
     TArray<FVector> RoadVertices;
     TArray<int32> RoadTriangles;
     TArray<FVector> RoadNormals;
@@ -363,18 +380,45 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     Triangles.Add(Base); Triangles.Add(Base + 2); Triangles.Add(Base + 3);
                 };
 
-                // Extrude the exact outer ring. A provisional doorway is cut into one facade;
-                // surveyed OSM entrance nodes will replace this fallback placement in a later pass.
+                // Match a surveyed OSM entrance node to the nearest footprint edge.
+                // No synthetic doorway is created when the source map has no entrance tag.
+                int32 DoorEdgeIndex = INDEX_NONE;
+                float DoorCenterT = 0.5f;
+                double BestEntranceDistanceSq = FMath::Square(450.0);
+                for (const FVector& Entrance : EntrancePoints)
+                {
+                    const FVector2D E(Entrance.X, Entrance.Y);
+                    for (int32 EdgeIndex = 0; EdgeIndex < Footprint.Num(); ++EdgeIndex)
+                    {
+                        const FVector2D& A = Footprint[EdgeIndex];
+                        const FVector2D& B = Footprint[(EdgeIndex + 1) % Footprint.Num()];
+                        const FVector2D AB = B - A;
+                        const double LengthSq = AB.SizeSquared();
+                        if (LengthSq < 1.0) continue;
+                        const float T = FMath::Clamp(
+                            static_cast<float>(FVector2D::DotProduct(E - A, AB) / LengthSq), 0.0f, 1.0f);
+                        const FVector2D Closest = A + AB * T;
+                        const double DistanceSq = FVector2D::DistSquared(E, Closest);
+                        if (DistanceSq < BestEntranceDistanceSq)
+                        {
+                            BestEntranceDistanceSq = DistanceSq;
+                            DoorEdgeIndex = EdgeIndex;
+                            DoorCenterT = T;
+                        }
+                    }
+                }
+
                 for (int32 I = 0; I < Footprint.Num(); ++I)
                 {
                     const FVector2D& A = Footprint[I];
                     const FVector2D& B = Footprint[(I + 1) % Footprint.Num()];
                     const float EdgeLength = static_cast<float>((B - A).Size());
-                    if (I == 0 && EdgeLength > 260.0f && Height > 240.0f)
+                    if (I == DoorEdgeIndex && EdgeLength > 220.0f && Height > 220.0f)
                     {
-                        const float HalfDoor = FMath::Min(80.0f, EdgeLength * 0.20f);
-                        const float StartT = 0.5f - HalfDoor / EdgeLength;
-                        const float EndT = 0.5f + HalfDoor / EdgeLength;
+                        const float HalfDoor = FMath::Min(90.0f, EdgeLength * 0.20f);
+                        const float HalfT = HalfDoor / EdgeLength;
+                        const float StartT = FMath::Clamp(DoorCenterT - HalfT, 0.0f, 1.0f);
+                        const float EndT = FMath::Clamp(DoorCenterT + HalfT, 0.0f, 1.0f);
                         const FVector2D DoorA = FMath::Lerp(A, B, StartT);
                         const FVector2D DoorB = FMath::Lerp(A, B, EndT);
                         AddFacadeQuad(A, DoorA, 0.0f, Height);
