@@ -112,9 +112,12 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 RoadVertices.Add(B + Side * HalfWidth + FVector(0,0,8));
                 RoadVertices.Add(B - Side * HalfWidth + FVector(0,0,8));
                 RoadVertices.Add(A - Side * HalfWidth + FVector(0,0,8));
-                RoadTriangles.Append({Base, Base+1, Base+2, Base, Base+2, Base+3});
-                RoadNormals.Append({FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector});
-                RoadUVs.Append({FVector2D(0,0), FVector2D(1,0), FVector2D(1,1), FVector2D(0,1)});
+                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 1); RoadTriangles.Add(Base + 2);
+                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 2); RoadTriangles.Add(Base + 3);
+                RoadNormals.Add(FVector::UpVector); RoadNormals.Add(FVector::UpVector);
+                RoadNormals.Add(FVector::UpVector); RoadNormals.Add(FVector::UpVector);
+                RoadUVs.Add(FVector2D(0,0)); RoadUVs.Add(FVector2D(1,0));
+                RoadUVs.Add(FVector2D(1,1)); RoadUVs.Add(FVector2D(0,1));
             }
             ++RoadCount;
         }
