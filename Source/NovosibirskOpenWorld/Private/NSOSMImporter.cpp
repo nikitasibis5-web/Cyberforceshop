@@ -296,26 +296,48 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 std::vector<std::vector<std::array<double, 2>>> EarcutPolygon;
                 TArray<TArray<FVector2D>> MeshRings;
                 TArray<FVector2D> Footprint;
+                bool bValidExterior = false;
                 for (int32 RingIndex = 0; RingIndex < SourceRings.Num(); ++RingIndex)
                 {
                     const auto& SourceRing = SourceRings[RingIndex];
                     TArray<FVector2D> Ring;
+                    bool bMalformedPoint = false;
                     for (const TSharedPtr<FJsonValue>& PointValue : SourceRing)
                     {
+                        if (!PointValue.IsValid() || PointValue->Type != EJson::Array)
+                        {
+                            bMalformedPoint = true;
+                            break;
+                        }
                         const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
-                        if (Pair.Num() < 2) continue;
+                        if (Pair.Num() < 2 || !Pair[0].IsValid() || !Pair[1].IsValid() ||
+                            Pair[0]->Type != EJson::Number || Pair[1]->Type != EJson::Number)
+                        {
+                            bMalformedPoint = true;
+                            break;
+                        }
                         const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
                         const FVector2D Point(P.X, P.Y);
                         if (Ring.Num() == 0 || !Ring.Last().Equals(Point, 1.0))
                             Ring.Add(Point);
                     }
                     if (Ring.Num() > 2 && Ring[0].Equals(Ring.Last(), 1.0)) Ring.Pop();
-                    if (Ring.Num() < 3) continue;
+                    const double Area = Ring.Num() >= 3 ? SignedArea(Ring) : 0.0;
+                    const bool bRingValid = !bMalformedPoint && Ring.Num() >= 3 &&
+                        FMath::IsFinite(Area) && FMath::Abs(Area) >= 1.0;
+                    if (!bRingValid)
+                    {
+                        // An invalid exterior invalidates the whole component; a malformed
+                        // courtyard is ignored rather than turning the footprint inside out.
+                        if (RingIndex == 0) break;
+                        continue;
+                    }
+                    if (RingIndex == 0) bValidExterior = true;
 
-                    // Earcut accepts either winding, but consistent winding makes facade
-                    // normals deterministic: exterior CCW, courtyard rings CW.
-                    const bool bShouldBeCCW = RingIndex == 0;
-                    if ((SignedArea(Ring) > 0.0) != bShouldBeCCW)
+                    // Exterior is CCW and accepted interior rings are CW, so facade normals
+                    // point outward and courtyard-facing respectively.
+                    const bool bShouldBeCCW = MeshRings.Num() == 0;
+                    if ((Area > 0.0) != bShouldBeCCW)
                         Algo::Reverse(Ring);
 
                     std::vector<std::array<double, 2>> EarcutRing;
@@ -328,10 +350,13 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     EarcutPolygon.push_back(MoveTemp(EarcutRing));
                     MeshRings.Add(MoveTemp(Ring));
                 }
-                if (MeshRings.Num() == 0 || EarcutPolygon.empty()) continue;
+                if (!bValidExterior || MeshRings.Num() == 0 || EarcutPolygon.empty()) continue;
 
                 const std::vector<uint32_t> EarcutIndices = mapbox::earcut<uint32_t>(EarcutPolygon);
-                if (EarcutIndices.empty() || EarcutIndices.size() % 3 != 0)
+                bool bIndicesValid = !EarcutIndices.empty() && EarcutIndices.size() % 3 == 0;
+                for (const uint32_t Index : EarcutIndices)
+                    bIndicesValid = bIndicesValid && Index < static_cast<uint32_t>(Footprint.Num());
+                if (!bIndicesValid)
                 {
                     UE_LOG(LogTemp, Warning, TEXT("Skipping an OSM building: Earcut could not triangulate its rings."));
                     continue;
