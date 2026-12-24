@@ -1,0 +1,34 @@
+{
+  "game": "СЕВЕРНЫЙ КОНТУР",
+  "chapter_id": "prologue_01",
+  "title": "Обратный маршрут",
+  "status": "concept",
+  "setting": "fictional_city_inspired_by_novosibirsk",
+  "time_of_day": "late_evening",
+  "mission": {
+    "id": "first_shift",
+    "title": "Первая смена",
+    "objectives": [
+      {
+        "id": "reach_depot",
+        "description": "Добраться до небольшого депо на окраине",
+        "required_count": 1
+      },
+      {
+        "id": "inspect_vehicle",
+        "description": "Осмотреть выданный автомобиль",
+        "required_count": 1
+      },
+      {
+        "id": "complete_delivery",
+        "description": "Доставить первый заказ",
+        "required_count": 1
+      }
+    ]
+  },
+  "notes": [
+    "Это стартовая концепция, а не окончательный сценарий.",
+    "Главный герой и второстепенные персонажи пока не имеют утверждённых имён.",
+    "Не добавлять насилие или криминальные организации в сюжет без отдельной разработки мотивации и последствий."
+  ]
+}
