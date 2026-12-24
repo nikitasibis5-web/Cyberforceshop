@@ -1,4 +1,12 @@
-# Novosibirsk Open World
+# СЕВЕРНЫЙ КОНТУР
+
+Оригинальная сюжетная игра с открытым миром на Unreal Engine 5.6. Мир вдохновлён Новосибирском, но история, персонажи и игровые события создаются специально для этого проекта.
+
+См. [GAME_DESIGN.md](GAME_DESIGN.md) для концепции и принципов игры.
+
+---
+
+# Техническая основа: Novosibirsk Open World
 
 An Unreal Engine 5.6 C++ open-world project aiming to recreate Novosibirsk as a playable city.
 
