@@ -138,21 +138,40 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
             }
             ++RoadCount;
         }
-        else if (Kind == TEXT("building") && GeometryType == TEXT("Polygon") && Coordinates->Num() > 0)
+        else if (Kind == TEXT("building") &&
+            (GeometryType == TEXT("Polygon") || GeometryType == TEXT("MultiPolygon")) &&
+            Coordinates->Num() > 0)
         {
-            const TArray<TSharedPtr<FJsonValue>> Ring = (*Coordinates)[0]->AsArray();
-            if (Ring.Num() < 4) continue;
-
-            FVector Min( BIG_NUMBER, BIG_NUMBER, 0);
+            // OSM multipolygon buildings can contain several outer rings and inner courtyards.
+            // This importer currently uses their combined outer bounds for a greybox shell;
+            // the source GeoJSON retains all exact rings and holes for a later mesh pass.
+            FVector Min(BIG_NUMBER, BIG_NUMBER, 0);
             FVector Max(-BIG_NUMBER, -BIG_NUMBER, 0);
-            for (const TSharedPtr<FJsonValue>& PointValue : Ring)
+            auto AccumulateRing = [this, &Min, &Max](const TArray<TSharedPtr<FJsonValue>>& Ring)
             {
-                const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
-                if (Pair.Num() < 2) continue;
-                const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
-                Min.X = FMath::Min(Min.X, P.X); Min.Y = FMath::Min(Min.Y, P.Y);
-                Max.X = FMath::Max(Max.X, P.X); Max.Y = FMath::Max(Max.Y, P.Y);
+                for (const TSharedPtr<FJsonValue>& PointValue : Ring)
+                {
+                    const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
+                    if (Pair.Num() < 2) continue;
+                    const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
+                    Min.X = FMath::Min(Min.X, P.X); Min.Y = FMath::Min(Min.Y, P.Y);
+                    Max.X = FMath::Max(Max.X, P.X); Max.Y = FMath::Max(Max.Y, P.Y);
+                }
+            };
+            if (GeometryType == TEXT("Polygon"))
+            {
+                const TArray<TSharedPtr<FJsonValue>> Rings = (*Coordinates)[0]->AsArray();
+                if (Rings.Num() > 0) AccumulateRing(Rings[0]->AsArray());
             }
+            else
+            {
+                for (const TSharedPtr<FJsonValue>& PolygonValue : *Coordinates)
+                {
+                    const TArray<TSharedPtr<FJsonValue>> Rings = PolygonValue->AsArray();
+                    if (Rings.Num() > 0) AccumulateRing(Rings[0]->AsArray());
+                }
+            }
+            if (Min.X == BIG_NUMBER || Max.X == -BIG_NUMBER) continue;
             const FVector Size = Max - Min;
             if (Size.X < 150.0 || Size.Y < 150.0 || Size.X > 50000.0 || Size.Y > 50000.0) continue;
 
