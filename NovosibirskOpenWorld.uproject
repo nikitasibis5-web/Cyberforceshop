@@ -15,5 +15,6 @@
       "Name": "ProceduralMeshComponent",
       "Enabled": true
     }
-  ]
+  ],
+  "ProjectVersion": "0.2.0"
 }
