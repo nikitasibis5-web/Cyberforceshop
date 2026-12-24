@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>СЕВЕРНЫЙ КОНТУР — Web Preview</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--cyan:#68e0e8;--panel:rgba(8,15,23,.88);--line:rgba(120,210,220,.22)}
+*{box-sizing:border-box}html,body,#map{height:100%;width:100%;margin:0;overflow:hidden;background:#101820;font-family:Inter,Segoe UI,Arial,sans-serif}
+#map{position:absolute;inset:0}.leaflet-tile{filter:brightness(.72) saturate(.72) contrast(1.08)}.leaflet-control-attribution{font-size:9px!important}
+.hud{position:absolute;z-index:500;pointer-events:none}.top{top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.brand,.panel,.mission,.controls,.speed{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 40px #0007;border-radius:14px}
+.brand{padding:12px 16px;min-width:220px}.eyebrow{font-size:9px;letter-spacing:3px;color:var(--cyan);font-weight:800}.brand h1{font-size:17px;letter-spacing:1.6px;margin:5px 0 2px}.brand small{color:#9eafb8;font-size:10px}
+.stats{display:flex;gap:8px}.stat{padding:10px 13px;min-width:85px}.stat b{display:block;font-size:15px}.stat span{font-size:9px;letter-spacing:1.3px;color:#91a7b2}
+.right{top:95px;right:14px;width:220px}.panel{padding:14px;margin-bottom:10px}.panel h3{margin:0 0 10px;font-size:10px;letter-spacing:2px;color:var(--cyan)}.mission-name{font-size:14px;font-weight:700;margin-bottom:6px}.muted{font-size:11px;color:#9eb0ba;line-height:1.5}.btn{pointer-events:auto;border:1px solid #65dce566;color:#d9fbff;background:#18333c;border-radius:9px;padding:9px 11px;font-weight:700;font-size:11px;cursor:pointer;margin-top:10px;width:100%}.btn:active{transform:scale(.98)}
+.bottom{left:14px;right:14px;bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px}.controls{padding:11px 14px;max-width:440px}.keys{display:flex;gap:6px;margin:7px 0}.key{border:1px solid #9db7c255;background:#ffffff0b;border-radius:6px;padding:5px 8px;font-size:10px;color:#d9e8ed}.speed{padding:12px 16px;min-width:125px;text-align:right}.speed b{font-size:30px;line-height:1}.speed span{font-size:9px;color:#91a7b2;letter-spacing:1.5px}
+#toast{position:absolute;z-index:900;left:50%;top:24%;transform:translate(-50%,-10px);opacity:0;transition:.25s;background:#07151eeF;border:1px solid #68e0e877;border-radius:12px;padding:12px 18px;color:#e8fbff;font-size:13px;pointer-events:none;text-align:center;max-width:85vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}.car-icon{font-size:25px;filter:drop-shadow(0 3px 4px #000);transform:rotate(0deg)}.mission-pin{width:24px;height:24px;border-radius:50%;background:#60e1e8;color:#06161b;border:3px solid #e8ffff;box-shadow:0 0 0 7px #60e1e833;display:grid;place-items:center;font-size:11px;font-weight:900}
+@media(max-width:650px){.top{flex-wrap:wrap}.brand{min-width:0}.stats{margin-left:auto}.stat{min-width:65px;padding:8px}.right{top:120px;width:185px}.bottom{align-items:end}.controls{max-width:65%;padding:9px}.speed{min-width:90px;padding:10px}.speed b{font-size:24px}.brand h1{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="hud top">
+ <div class="brand"><div class="eyebrow">OPEN WORLD • WEB PROTOTYPE</div><h1>СЕВЕРНЫЙ КОНТУР</h1><small>НОВОСИБИРСК · РОССИЯ · BUILD 0.1 WEB</small></div>
+ <div class="stats"><div class="panel stat"><b id="money">₽ 2 500</b><span>БАЛАНС</span></div><div class="panel stat"><b id="clock">09:00</b><span>ВРЕМЯ</span></div><div class="panel stat"><b>НОВОСИБИРСК</b><span>ЛОКАЦИЯ</span></div></div>
+</div>
+<div class="hud right">
+ <div class="panel"><h3>ТЕКУЩАЯ ЗАДАЧА</h3><div class="mission-name" id="missionTitle">Первый маршрут</div><div class="muted" id="missionText">Доберитесь до площади Ленина. Подъедьте к маркеру и нажмите E.</div><button class="btn" id="focusBtn">ПОКАЗАТЬ ЦЕЛЬ</button></div>
+ <div class="panel"><h3>СОСТОЯНИЕ</h3><div class="muted">Автомобиль: Седан</div><div class="muted">Двигатель: исправен</div><div class="muted">Погода: пасмурно</div><div class="muted" id="coords">55.0084, 82.9357</div></div>
+</div>
+<div class="hud bottom">
+ <div class="controls"><div class="eyebrow">УПРАВЛЕНИЕ</div><div class="keys"><span class="key">WASD / ↑↓←→ — ехать</span><span class="key">SHIFT — ускорение</span><span class="key">E — действие</span></div><div class="muted">Карту можно двигать мышью и приближать колёсиком. На телефоне используйте экранные кнопки ниже.</div><div class="keys"><button class="btn" data-key="ArrowUp">▲</button><button class="btn" data-key="ArrowLeft">◀</button><button class="btn" data-key="ArrowDown">▼</button><button class="btn" data-key="ArrowRight">▶</button></div></div>
+ <div class="speed"><b id="speed">0</b><br><span>КМ/Ч</span></div>
+</div>
+<div id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(()=>{
+const start=[55.0084,82.9357];
+const map=L.map('map',{zoomControl:false,preferCanvas:true}).setView(start,16);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+let pos=L.latLng(start[0],start[1]), heading=0, speed=0, money=2500, mission=0, last=performance.now(), gameMinutes=9*60;
+const car=L.marker(pos,{icon:L.divIcon({className:'',html:'<div class="car-icon" id="carIcon">🚘</div>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
+const missions=[
+ {name:'Первый маршрут',desc:'Доберитесь до площади Ленина. Подъедьте к маркеру и нажмите E.',p:[55.0302,82.9204],reward:500,done:'Вы добрались до площади Ленина. Получено ₽ 500.'},
+ {name:'На вокзал',desc:'Следующая точка — главный железнодорожный вокзал Новосибирск-Главный.',p:[55.0351,82.8962],reward:850,done:'Маршрут завершён. Получено ₽ 850.'},
+ {name:'К набережной',desc:'Направляйтесь к Михайловской набережной у Оби.',p:[55.0088,82.9346],reward:1100,done:'Вы у набережной. Получено ₽ 1 100.'}
+];
+let target=L.marker(missions[0].p,{icon:L.divIcon({className:'',html:'<div class="mission-pin">!</div>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(map);
+const keys=new Set();let toastTimer;
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
+function updateMission(){const m=missions[mission%missions.length];document.getElementById('missionTitle').textContent=m.name;document.getElementById('missionText').textContent=m.desc;target.setLatLng(m.p)}
+function complete(){const m=missions[mission%missions.length],d=pos.distanceTo(L.latLng(m.p));if(d>90){toast('Подъедьте ближе к маркеру цели.');return}money+=m.reward;document.getElementById('money').textContent='₽ '+money.toLocaleString('ru-RU');toast(m.done);mission++;updateMission()}
+function focus(){map.setView(missions[mission%missions.length].p,17,{animate:true})}
+document.getElementById('focusBtn').onclick=focus;
+function act(){complete()}
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys.add(k);if(k==='e')act()});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key.toLowerCase();b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys.delete(k)))});
+function tick(now){const dt=Math.min((now-last)/1000,.05);last=now;
+ let x=0,y=0;if(keys.has('w')||keys.has('arrowup'))y++;if(keys.has('s')||keys.has('arrowdown'))y--;if(keys.has('a')||keys.has('arrowleft'))x--;if(keys.has('d')||keys.has('arrowright'))x++;
+ const moving=x!==0||y!==0,boost=keys.has('shift');const max=boost?27:16;
+ if(moving){const len=Math.hypot(x,y);x/=len;y/=len;heading=Math.atan2(x,y);speed=Math.min(max,speed+24*dt)}else speed=Math.max(0,speed-20*dt);
+ if(speed>0.1){const meters=speed*dt;const rad=heading;const p=map.project(pos,18);const scale=2**(18-map.getZoom());const dx=Math.sin(rad)*meters/(156543.03392*Math.cos(pos.lat*Math.PI/180))*256/scale;const dy=-Math.cos(rad)*meters/(156543.03392*Math.cos(pos.lat*Math.PI/180))*256/scale;const next=map.unproject(L.point(p.x+dx,p.y+dy),18);pos=next;car.setLatLng(pos);document.getElementById('carIcon').style.transform='rotate('+ (heading*180/Math.PI)+'deg)';if(map.getCenter().distanceTo(pos)>100)map.panTo(pos,{animate:false})}
+ gameMinutes+=dt*2;const hh=Math.floor(gameMinutes/60)%24,mm=Math.floor(gameMinutes%60);document.getElementById('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');document.getElementById('speed').textContent=Math.round(speed*3.6);document.getElementById('coords').textContent=pos.lat.toFixed(5)+', '+pos.lng.toFixed(5);
+ requestAnimationFrame(tick)}
+updateMission();toast('Добро пожаловать в Новосибирск. Найдите первый маркер!');requestAnimationFrame(tick);
+})();
+</script>
+</body></html>
