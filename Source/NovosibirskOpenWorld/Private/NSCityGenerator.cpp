@@ -31,7 +31,7 @@ void ANSCityGenerator::OnConstruction(const FTransform& Transform)
         Mesh->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
         Mesh->SetMobility(EComponentMobility::Static);
         Mesh->RegisterComponent();
-        Mesh->SetVectorParameterValueOnMaterials(TEXT("Tint"), FVector(Tint));
+        Mesh->SetVectorParameterValueOnMaterials(TEXT("Tint"), Tint);
         Mesh->SetGenerateOverlapEvents(false);
     };
 
