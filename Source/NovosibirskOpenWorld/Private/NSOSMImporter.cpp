@@ -170,14 +170,64 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 if (Levels > 0 && Levels < 80) Height = Levels * 320.0f;
             }
 
-            UStaticMeshComponent* Building = NewObject<UStaticMeshComponent>(this);
-            Building->SetStaticMesh(Cube);
-            Building->SetupAttachment(SceneRoot);
-            Building->SetRelativeLocation(FVector((Min.X + Max.X) * 0.5, (Min.Y + Max.Y) * 0.5, Height * 0.5));
-            Building->SetRelativeScale3D(FVector(Size.X / 100.0, Size.Y / 100.0, Height / 100.0));
-            Building->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-            Building->SetMobility(EComponentMobility::Static);
-            Building->RegisterComponent();
+            // Build an enterable shell instead of a single solid block.
+            // Every component uses the engine cube as a lightweight greybox building part.
+            const FVector Center((Min.X + Max.X) * 0.5, (Min.Y + Max.Y) * 0.5, 0.0);
+            const float Width = static_cast<float>(Size.X);
+            const float Depth = static_cast<float>(Size.Y);
+            const float Wall = 24.0f;
+            const float FloorHeight = 320.0f;
+            const float DoorWidth = FMath::Clamp(FMath::Min(Width, Depth) * 0.22f, 100.0f, 180.0f);
+            const float DoorHeight = 220.0f;
+            const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Height / FloorHeight), 1, 80);
+
+            auto AddBuildingPart = [this, Cube](const FVector& LocalLocation, const FVector& Dimensions, const TCHAR* PartName)
+            {
+                UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, PartName);
+                Part->SetStaticMesh(Cube);
+                Part->SetupAttachment(SceneRoot);
+                Part->SetRelativeLocation(LocalLocation);
+                Part->SetRelativeScale3D(Dimensions / 100.0f);
+                Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+                Part->SetMobility(EComponentMobility::Static);
+                Part->RegisterComponent();
+            };
+
+            // Ground floor and upper floor slabs leave walkable interior space.
+            for (int32 Floor = 0; Floor < FloorCount; ++Floor)
+            {
+                const float Z = Floor * FloorHeight;
+                AddBuildingPart(Center + FVector(0, 0, Z - 10.0f),
+                    FVector(Width, Depth, 20.0f), TEXT("InteriorFloor"));
+            }
+
+            // Roof closes the top of the building.
+            AddBuildingPart(Center + FVector(0, 0, Height),
+                FVector(Width, Depth, Wall), TEXT("BuildingRoof"));
+
+            // Rear wall and two side walls.
+            AddBuildingPart(Center + FVector(0, Depth * 0.5f, Height * 0.5f),
+                FVector(Width, Wall, Height), TEXT("RearWall"));
+            AddBuildingPart(Center + FVector(-Width * 0.5f, 0, Height * 0.5f),
+                FVector(Wall, Depth, Height), TEXT("LeftWall"));
+            AddBuildingPart(Center + FVector(Width * 0.5f, 0, Height * 0.5f),
+                FVector(Wall, Depth, Height), TEXT("RightWall"));
+
+            // Front facade has a permanent entrance opening at street level.
+            const float SidePanelWidth = FMath::Max(0.0f, (Width - DoorWidth) * 0.5f);
+            if (SidePanelWidth > 5.0f)
+            {
+                AddBuildingPart(Center + FVector(-(DoorWidth + SidePanelWidth) * 0.5f, -Depth * 0.5f, Height * 0.5f),
+                    FVector(SidePanelWidth, Wall, Height), TEXT("FrontWallLeft"));
+                AddBuildingPart(Center + FVector((DoorWidth + SidePanelWidth) * 0.5f, -Depth * 0.5f, Height * 0.5f),
+                    FVector(SidePanelWidth, Wall, Height), TEXT("FrontWallRight"));
+            }
+            if (Height > DoorHeight)
+            {
+                AddBuildingPart(Center + FVector(0, -Depth * 0.5f, DoorHeight + (Height - DoorHeight) * 0.5f),
+                    FVector(DoorWidth, Wall, Height - DoorHeight), TEXT("EntranceLintel"));
+            }
+
             ++BuildingCount;
         }
     }
