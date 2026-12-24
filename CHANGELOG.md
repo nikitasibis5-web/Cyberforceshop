@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.2.0 - OpenStreetMap foundation
+
+- Added an Overpass downloader for Novosibirsk road and building ways.
+- Added a GeoJSON runtime importer for WGS84 map coordinates.
+- Added generated road surfaces with collision and a large ground collider.
+- Added building-volume proxies using OSM height and level tags.
+- The game mode now prefers imported OSM data and falls back to the procedural placeholder city.
+- Enabled Unreal Engine's ProceduralMeshComponent plugin and JSON module dependencies.
+
+## 0.1.0 - Initial UE5 foundation
+
+- Created the Unreal Engine 5.6 C++ project structure.
+- Added third-person movement, camera, sprint and jump.
+- Added a deterministic procedural city block-out.
