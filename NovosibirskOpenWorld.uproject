@@ -4,6 +4,16 @@
   "Category": "Games",
   "Description": "Open-world action game set in a detailed recreation of Novosibirsk.",
   "Modules": [
-    { "Name": "NovosibirskOpenWorld", "Type": "Runtime", "LoadingPhase": "Default" }
+    {
+      "Name": "NovosibirskOpenWorld",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
+    }
   ]
 }
