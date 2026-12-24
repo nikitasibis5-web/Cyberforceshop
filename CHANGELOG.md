@@ -1,23 +1,27 @@
 # Changelog
 
+## 0.9.0 - Courtyard-aware building geometry
+
+- Added Mapbox Earcut 3.x header-only triangulation dependency and preserved its ISC license.
+- Runtime importer now passes exterior and interior OSM rings together to a hole-aware triangulator.
+- Courtyard voids are omitted from ground/upper floor slabs and roofs instead of being capped over.
+- Building walls are generated for exterior and courtyard ring edges; mapped entrance openings remain restricted to the exterior ring.
+- MultiPolygon components continue to generate independent meshes.
+- OSM geometry remains best-effort: malformed or self-intersecting polygons may still fail triangulation.
+- Unreal Engine compilation and in-editor validation have not been performed.
+
 ## 0.8.0 - Mapped building entrances
 
-- OSM downloader now requests tagged entrance nodes in each map tile and exports them as GeoJSON Point features.
-- Runtime importer pre-collects entrance points before building generation, so feature ordering does not affect matching.
-- Each building searches for the closest footprint edge to an entrance point within 4.5 metres.
-- A doorway opening is cut only on a mapped edge; synthetic arbitrary doors are no longer created.
+- OSM downloader requests tagged entrance nodes and exports them as GeoJSON Point features.
+- Runtime importer matches entrance points to nearby building footprint edges.
+- A doorway opening is cut only on a mapped edge; synthetic arbitrary doors are not created.
 - Added an offline test for entrance-node conversion.
-- Inner courtyard rings are still preserved in GeoJSON but not subtracted from the procedural mesh.
-- Unreal Engine compilation and in-editor validation have not been performed.
 
 ## 0.7.0 - Real OSM building footprint meshes
 
 - Replaced axis-aligned rectangular building shells with procedural meshes extruded from each OSM outer footprint ring.
 - Added ear-clipping triangulation for footprint floor slabs and roofs.
 - Added per-edge facade extrusion, collision, floor slabs and roof geometry.
-- MultiPolygon outer components are emitted as separate building meshes.
-- Complex or self-intersecting contours that cannot be triangulated are skipped with a warning.
-- Unreal Engine compilation and in-editor validation have not been performed.
 
 ## 0.6.1 - Geometry test coverage
 
@@ -27,7 +31,6 @@
 
 - Added OSM building multipolygon relation queries and stitched outer/inner rings.
 - Export preserves Polygon/MultiPolygon rings, relation IDs and address tags.
-- Runtime importer recognizes Polygon and MultiPolygon building features.
 
 ## 0.5.0 - Expanded real-city map pipeline
 
