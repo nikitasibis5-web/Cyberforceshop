@@ -50,6 +50,18 @@ class RingStitchingTests(unittest.TestCase):
         self.assertEqual(len(feature["geometry"]["coordinates"]), 2)
         self.assertEqual(feature["properties"]["osm_type"], "relation")
 
+
+    def test_entrance_node_exports_as_point_feature(self):
+        feature = OSM.element_to_feature({
+            "type": "node", "id": 501, "lat": 55.01, "lon": 82.91,
+            "tags": {"entrance": "main", "wheelchair": "yes"},
+        })
+        self.assertIsNotNone(feature)
+        self.assertEqual(feature["properties"]["kind"], "entrance")
+        self.assertEqual(feature["properties"]["osm_type"], "node")
+        self.assertEqual(feature["geometry"]["type"], "Point")
+        self.assertEqual(feature["geometry"]["coordinates"], [82.91, 55.01])
+
     def test_open_outer_ring_is_skipped(self):
         members = [{"type": "way", "role": "outer", "geometry": [
             {"lon": 0, "lat": 0}, {"lon": 1, "lat": 0},
