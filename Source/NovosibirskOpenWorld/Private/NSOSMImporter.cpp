@@ -92,14 +92,20 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
                 if (Pair.Num() >= 2) Points.Add(GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber()));
             }
+            const FString Highway = Properties->GetStringField(TEXT("highway"));
             double WidthMeters = 8.0;
+            if (Highway == TEXT("motorway") || Highway == TEXT("trunk")) WidthMeters = 14.0;
+            else if (Highway == TEXT("primary") || Highway == TEXT("primary_link")) WidthMeters = 12.0;
+            else if (Highway == TEXT("secondary") || Highway == TEXT("tertiary")) WidthMeters = 10.0;
+            else if (Highway == TEXT("service") || Highway == TEXT("living_street")) WidthMeters = 5.0;
+            else if (Highway == TEXT("footway") || Highway == TEXT("path") || Highway == TEXT("cycleway")) WidthMeters = 2.5;
             const FString WidthTag = Properties->GetStringField(TEXT("width"));
             if (!WidthTag.IsEmpty())
             {
-                WidthMeters = FCString::Atod(*WidthTag);
-                if (WidthMeters < 2.0 || WidthMeters > 40.0) WidthMeters = 8.0;
+                const double TaggedWidth = FCString::Atod(*WidthTag);
+                if (TaggedWidth >= 1.0 && TaggedWidth <= 40.0) WidthMeters = TaggedWidth;
             }
-            const float HalfWidth = FMath::Max(250.0f, static_cast<float>(WidthMeters * 50.0));
+            const float HalfWidth = FMath::Max(125.0f, static_cast<float>(WidthMeters * 50.0));
             for (int32 I = 0; I + 1 < Points.Num(); ++I)
             {
                 FVector A = Points[I];
@@ -112,8 +118,9 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 RoadVertices.Add(B + Side * HalfWidth + FVector(0,0,8));
                 RoadVertices.Add(B - Side * HalfWidth + FVector(0,0,8));
                 RoadVertices.Add(A - Side * HalfWidth + FVector(0,0,8));
-                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 1); RoadTriangles.Add(Base + 2);
-                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 2); RoadTriangles.Add(Base + 3);
+                // Counter-clockwise winding keeps the road surface normal facing upward.
+                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 2); RoadTriangles.Add(Base + 1);
+                RoadTriangles.Add(Base); RoadTriangles.Add(Base + 3); RoadTriangles.Add(Base + 2);
                 RoadNormals.Add(FVector::UpVector); RoadNormals.Add(FVector::UpVector);
                 RoadNormals.Add(FVector::UpVector); RoadNormals.Add(FVector::UpVector);
                 RoadUVs.Add(FVector2D(0,0)); RoadUVs.Add(FVector2D(1,0));
