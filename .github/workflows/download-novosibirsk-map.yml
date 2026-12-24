@@ -1,0 +1,67 @@
+name: Download Novosibirsk OSM map
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/download-novosibirsk-map.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: novosibirsk-osm-map-download
+  cancel-in-progress: false
+
+jobs:
+  download-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download real Novosibirsk OSM geometry
+        run: |
+          python Tools/DownloadNovosibirskOSM.py \
+            --bbox 54.75 82.55 55.25 83.35 \
+            --tile-degrees 0.10 \
+            --pause 3 \
+            --output Content/Data/Novosibirsk.geojson
+
+      - name: Validate downloaded GeoJSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("Content/Data/Novosibirsk.geojson")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data.get("type") == "FeatureCollection"
+          features = data.get("features")
+          assert isinstance(features, list) and features, "OSM export is empty"
+          kinds = {f.get("properties", {}).get("kind") for f in features}
+          assert "road" in kinds, "No road features found"
+          assert "building" in kinds, "No building features found"
+          print(f"Validated {len(features)} OSM features; kinds={sorted(kinds)}")
+          print(f"File size: {path.stat().st_size:,} bytes")
+          PY
+
+      - name: Commit map data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Content/Data/Novosibirsk.geojson
+          if git diff --cached --quiet; then
+            echo "Map data is unchanged."
+            exit 0
+          fi
+          git commit -m "Add real Novosibirsk OpenStreetMap extract"
+          git push origin HEAD:main
