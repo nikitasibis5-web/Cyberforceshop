@@ -8,6 +8,99 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Algo/Reverse.h"
+
+namespace
+{
+    double SignedArea(const TArray<FVector2D>& Points)
+    {
+        double Area = 0.0;
+        for (int32 I = 0; I < Points.Num(); ++I)
+        {
+            const FVector2D& A = Points[I];
+            const FVector2D& B = Points[(I + 1) % Points.Num()];
+            Area += A.X * B.Y - B.X * A.Y;
+        }
+        return Area * 0.5;
+    }
+
+    double Cross2D(const FVector2D& A, const FVector2D& B, const FVector2D& C)
+    {
+        return (B.X - A.X) * (C.Y - A.Y) - (B.Y - A.Y) * (C.X - A.X);
+    }
+
+    bool IsInsideTriangle(const FVector2D& P, const FVector2D& A,
+                          const FVector2D& B, const FVector2D& C)
+    {
+        constexpr double Epsilon = 1.e-5;
+        return Cross2D(A, B, P) >= -Epsilon &&
+               Cross2D(B, C, P) >= -Epsilon &&
+               Cross2D(C, A, P) >= -Epsilon;
+    }
+
+    // Ear clipping for a simple, non-self-intersecting outer footprint ring.
+    // The returned indices reference a counter-clockwise point array.
+    bool TriangulateFootprint(TArray<FVector2D>& Points, TArray<int32>& OutTriangles)
+    {
+        OutTriangles.Reset();
+        if (Points.Num() < 3) return false;
+
+        if (FMath::Abs(SignedArea(Points)) < 1.0)
+            return false;
+        if (SignedArea(Points) < 0.0)
+            Algo::Reverse(Points);
+
+        TArray<int32> Remaining;
+        Remaining.Reserve(Points.Num());
+        for (int32 I = 0; I < Points.Num(); ++I) Remaining.Add(I);
+
+        int32 Guard = Points.Num() * Points.Num();
+        while (Remaining.Num() > 3 && Guard-- > 0)
+        {
+            bool bClipped = false;
+            for (int32 I = 0; I < Remaining.Num(); ++I)
+            {
+                const int32 Prev = Remaining[(I + Remaining.Num() - 1) % Remaining.Num()];
+                const int32 Curr = Remaining[I];
+                const int32 Next = Remaining[(I + 1) % Remaining.Num()];
+                const FVector2D& A = Points[Prev];
+                const FVector2D& B = Points[Curr];
+                const FVector2D& C = Points[Next];
+
+                if (Cross2D(A, B, C) <= 1.e-5) continue;
+                bool bContainsVertex = false;
+                for (const int32 Candidate : Remaining)
+                {
+                    if (Candidate == Prev || Candidate == Curr || Candidate == Next) continue;
+                    if (IsInsideTriangle(Points[Candidate], A, B, C))
+                    {
+                        bContainsVertex = true;
+                        break;
+                    }
+                }
+                if (bContainsVertex) continue;
+
+                OutTriangles.Add(Prev);
+                OutTriangles.Add(Curr);
+                OutTriangles.Add(Next);
+                Remaining.RemoveAt(I);
+                bClipped = true;
+                break;
+            }
+            if (!bClipped) return false;
+        }
+
+        if (Remaining.Num() == 3)
+        {
+            OutTriangles.Add(Remaining[0]);
+            OutTriangles.Add(Remaining[1]);
+            OutTriangles.Add(Remaining[2]);
+            return true;
+        }
+        return false;
+    }
+}
+
 
 ANSOSMImporter::ANSOSMImporter()
 {
@@ -142,39 +235,6 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
             (GeometryType == TEXT("Polygon") || GeometryType == TEXT("MultiPolygon")) &&
             Coordinates->Num() > 0)
         {
-            // OSM multipolygon buildings can contain several outer rings and inner courtyards.
-            // This importer currently uses their combined outer bounds for a greybox shell;
-            // the source GeoJSON retains all exact rings and holes for a later mesh pass.
-            FVector Min(BIG_NUMBER, BIG_NUMBER, 0);
-            FVector Max(-BIG_NUMBER, -BIG_NUMBER, 0);
-            auto AccumulateRing = [this, &Min, &Max](const TArray<TSharedPtr<FJsonValue>>& Ring)
-            {
-                for (const TSharedPtr<FJsonValue>& PointValue : Ring)
-                {
-                    const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
-                    if (Pair.Num() < 2) continue;
-                    const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
-                    Min.X = FMath::Min(Min.X, P.X); Min.Y = FMath::Min(Min.Y, P.Y);
-                    Max.X = FMath::Max(Max.X, P.X); Max.Y = FMath::Max(Max.Y, P.Y);
-                }
-            };
-            if (GeometryType == TEXT("Polygon"))
-            {
-                const TArray<TSharedPtr<FJsonValue>> Rings = (*Coordinates)[0]->AsArray();
-                if (Rings.Num() > 0) AccumulateRing(Rings[0]->AsArray());
-            }
-            else
-            {
-                for (const TSharedPtr<FJsonValue>& PolygonValue : *Coordinates)
-                {
-                    const TArray<TSharedPtr<FJsonValue>> Rings = PolygonValue->AsArray();
-                    if (Rings.Num() > 0) AccumulateRing(Rings[0]->AsArray());
-                }
-            }
-            if (Min.X == BIG_NUMBER || Max.X == -BIG_NUMBER) continue;
-            const FVector Size = Max - Min;
-            if (Size.X < 150.0 || Size.Y < 150.0 || Size.X > 50000.0 || Size.Y > 50000.0) continue;
-
             float Height = DefaultBuildingHeightCm;
             const FString HeightTag = Properties->GetStringField(TEXT("height"));
             const FString LevelsTag = Properties->GetStringField(TEXT("building_levels"));
@@ -189,85 +249,129 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 if (Levels > 0 && Levels < 80) Height = Levels * 320.0f;
             }
 
-            // Build an enterable shell instead of a single solid block.
-            // Every component uses the engine cube as a lightweight greybox building part.
-            const FVector Center((Min.X + Max.X) * 0.5, (Min.Y + Max.Y) * 0.5, 0.0);
-            const float Width = static_cast<float>(Size.X);
-            const float Depth = static_cast<float>(Size.Y);
-            const float Wall = 24.0f;
-            const float FloorHeight = 320.0f;
-            const float DoorWidth = FMath::Clamp(FMath::Min(Width, Depth) * 0.22f, 100.0f, 180.0f);
-            const float DoorHeight = 220.0f;
-            const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Height / FloorHeight), 1, 80);
-
-            auto AddBuildingPart = [this, Cube](const FVector& LocalLocation, const FVector& Dimensions, const TCHAR* PartName)
+            // Preserve each outer footprint instead of replacing it with an axis-aligned box.
+            // Polygon holes are still retained in GeoJSON but are not cut out of this first mesh pass.
+            TArray<TArray<TSharedPtr<FJsonValue>>> PolygonRings;
+            if (GeometryType == TEXT("Polygon"))
             {
-                UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, PartName);
-                Part->SetStaticMesh(Cube);
-                Part->SetupAttachment(SceneRoot);
-                Part->SetRelativeLocation(LocalLocation);
-                Part->SetRelativeScale3D(Dimensions / 100.0f);
-                Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-                Part->SetMobility(EComponentMobility::Static);
-                Part->RegisterComponent();
-            };
-
-            // Ground floor and upper floor slabs leave walkable interior space.
-            for (int32 Floor = 0; Floor < FloorCount; ++Floor)
-            {
-                const float Z = Floor * FloorHeight;
-                AddBuildingPart(Center + FVector(0, 0, Z - 10.0f),
-                    FVector(Width, Depth, 20.0f), TEXT("InteriorFloor"));
+                PolygonRings.Add((*Coordinates)[0]->AsArray());
             }
-
-            // Roof closes the top of the building.
-            AddBuildingPart(Center + FVector(0, 0, Height),
-                FVector(Width, Depth, Wall), TEXT("BuildingRoof"));
-
-            // Rear wall and two side walls.
-            AddBuildingPart(Center + FVector(0, Depth * 0.5f, Height * 0.5f),
-                FVector(Width, Wall, Height), TEXT("RearWall"));
-            AddBuildingPart(Center + FVector(-Width * 0.5f, 0, Height * 0.5f),
-                FVector(Wall, Depth, Height), TEXT("LeftWall"));
-            AddBuildingPart(Center + FVector(Width * 0.5f, 0, Height * 0.5f),
-                FVector(Wall, Depth, Height), TEXT("RightWall"));
-
-            // Front facade has a permanent entrance opening at street level.
-            const float SidePanelWidth = FMath::Max(0.0f, (Width - DoorWidth) * 0.5f);
-            if (SidePanelWidth > 5.0f)
+            else
             {
-                AddBuildingPart(Center + FVector(-(DoorWidth + SidePanelWidth) * 0.5f, -Depth * 0.5f, Height * 0.5f),
-                    FVector(SidePanelWidth, Wall, Height), TEXT("FrontWallLeft"));
-                AddBuildingPart(Center + FVector((DoorWidth + SidePanelWidth) * 0.5f, -Depth * 0.5f, Height * 0.5f),
-                    FVector(SidePanelWidth, Wall, Height), TEXT("FrontWallRight"));
-            }
-            if (Height > DoorHeight)
-            {
-                AddBuildingPart(Center + FVector(0, -Depth * 0.5f, DoorHeight + (Height - DoorHeight) * 0.5f),
-                    FVector(DoorWidth, Wall, Height - DoorHeight), TEXT("EntranceLintel"));
-            }
-
-            // Simple walkable stair flights connect the generated interior levels.
-            if (FloorCount > 1 && Width > 700.0f && Depth > 700.0f)
-            {
-                constexpr int32 StepsPerFlight = 12;
-                const float StepRun = FMath::Min(75.0f, (Width - 400.0f) / StepsPerFlight);
-                const float StairDepth = FMath::Min(150.0f, Depth * 0.25f);
-                for (int32 Floor = 0; Floor < FloorCount - 1; ++Floor)
+                for (const TSharedPtr<FJsonValue>& PolygonValue : *Coordinates)
                 {
-                    for (int32 Step = 0; Step < StepsPerFlight; ++Step)
-                    {
-                        const float Rise = FloorHeight / StepsPerFlight;
-                        const float StepHeight = Rise * (Step + 1);
-                        const float X = -Width * 0.5f + 200.0f + StepRun * (Step + 0.5f);
-                        const float Y = Depth * 0.5f - StairDepth * 0.5f - 100.0f;
-                        AddBuildingPart(Center + FVector(X, Y, Floor * FloorHeight + StepHeight * 0.5f),
-                            FVector(StepRun + 4.0f, StairDepth, StepHeight), TEXT("InteriorStairStep"));
-                    }
+                    const TArray<TSharedPtr<FJsonValue>> Rings = PolygonValue->AsArray();
+                    if (Rings.Num() > 0) PolygonRings.Add(Rings);
                 }
             }
 
-            ++BuildingCount;
+            for (const TArray<TSharedPtr<FJsonValue>>& Rings : PolygonRings)
+            {
+                if (Rings.Num() == 0) continue;
+                const TArray<TSharedPtr<FJsonValue>> OuterRing = Rings[0]->AsArray();
+                TArray<FVector2D> Footprint;
+                Footprint.Reserve(OuterRing.Num());
+                for (const TSharedPtr<FJsonValue>& PointValue : OuterRing)
+                {
+                    const TArray<TSharedPtr<FJsonValue>> Pair = PointValue->AsArray();
+                    if (Pair.Num() < 2) continue;
+                    const FVector P = GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber());
+                    const FVector2D Point(P.X, P.Y);
+                    if (Footprint.Num() == 0 || !Footprint.Last().Equals(Point, 1.0))
+                        Footprint.Add(Point);
+                }
+                if (Footprint.Num() > 2 && Footprint[0].Equals(Footprint.Last(), 1.0))
+                    Footprint.Pop();
+                if (Footprint.Num() < 3) continue;
+
+                TArray<int32> RoofTriangles;
+                if (!TriangulateFootprint(Footprint, RoofTriangles))
+                {
+                    UE_LOG(LogTemp, Warning, TEXT("Skipping building %s: footprint cannot be triangulated."),
+                        *Properties->GetStringField(TEXT("osm_id")));
+                    continue;
+                }
+
+                FVector2D Min2D(BIG_NUMBER, BIG_NUMBER);
+                FVector2D Max2D(-BIG_NUMBER, -BIG_NUMBER);
+                for (const FVector2D& Point : Footprint)
+                {
+                    Min2D.X = FMath::Min(Min2D.X, Point.X);
+                    Min2D.Y = FMath::Min(Min2D.Y, Point.Y);
+                    Max2D.X = FMath::Max(Max2D.X, Point.X);
+                    Max2D.Y = FMath::Max(Max2D.Y, Point.Y);
+                }
+                const FVector2D Size2D = Max2D - Min2D;
+                if (Size2D.X < 150.0 || Size2D.Y < 150.0 ||
+                    Size2D.X > 50000.0 || Size2D.Y > 50000.0) continue;
+
+                UProceduralMeshComponent* BuildingMesh =
+                    NewObject<UProceduralMeshComponent>(this, TEXT("OSMBuildingFootprint"));
+                BuildingMesh->SetupAttachment(SceneRoot);
+                BuildingMesh->RegisterComponent();
+
+                TArray<FVector> Vertices;
+                TArray<int32> Triangles;
+                TArray<FVector> Normals;
+                TArray<FVector2D> UVs;
+                TArray<FLinearColor> Colors;
+                TArray<FProcMeshTangent> Tangents;
+
+                const float FloorHeight = 320.0f;
+                const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Height / FloorHeight), 1, 80);
+                auto AddFloorSurface = [&](float Z, bool bFlip)
+                {
+                    const int32 Base = Vertices.Num();
+                    for (const FVector2D& Point : Footprint)
+                    {
+                        Vertices.Add(FVector(Point.X, Point.Y, Z));
+                        Normals.Add(bFlip ? -FVector::UpVector : FVector::UpVector);
+                        UVs.Add(FVector2D(Point.X / 500.0, Point.Y / 500.0));
+                    }
+                    for (int32 I = 0; I < RoofTriangles.Num(); I += 3)
+                    {
+                        Triangles.Add(Base + RoofTriangles[I]);
+                        Triangles.Add(Base + RoofTriangles[I + (bFlip ? 2 : 1)]);
+                        Triangles.Add(Base + RoofTriangles[I + (bFlip ? 1 : 2)]);
+                    }
+                };
+
+                // Ground floor, upper slabs and roof follow the real outer footprint.
+                for (int32 Floor = 0; Floor < FloorCount; ++Floor)
+                    AddFloorSurface(Floor * FloorHeight, false);
+                AddFloorSurface(Height, false);
+
+                // Extrude each actual footprint edge to create the outer facade.
+                for (int32 I = 0; I < Footprint.Num(); ++I)
+                {
+                    const FVector2D& A = Footprint[I];
+                    const FVector2D& B = Footprint[(I + 1) % Footprint.Num()];
+                    const FVector2D Edge = (B - A).GetSafeNormal();
+                    const FVector WallNormal(Edge.Y, -Edge.X, 0.0f);
+                    const int32 Base = Vertices.Num();
+                    Vertices.Add(FVector(A.X, A.Y, 0.0f));
+                    Vertices.Add(FVector(B.X, B.Y, 0.0f));
+                    Vertices.Add(FVector(B.X, B.Y, Height));
+                    Vertices.Add(FVector(A.X, A.Y, Height));
+                    for (int32 V = 0; V < 4; ++V)
+                        Normals.Add(WallNormal);
+                    UVs.Add(FVector2D(0, 0));
+                    UVs.Add(FVector2D((B - A).Size() / 300.0, 0));
+                    UVs.Add(FVector2D((B - A).Size() / 300.0, Height / 300.0));
+                    UVs.Add(FVector2D(0, Height / 300.0));
+                    Triangles.Add(Base); Triangles.Add(Base + 1); Triangles.Add(Base + 2);
+                    Triangles.Add(Base); Triangles.Add(Base + 2); Triangles.Add(Base + 3);
+                }
+
+                BuildingMesh->CreateMeshSection_LinearColor(
+                    0, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);
+                BuildingMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+                BuildingMesh->SetCollisionProfileName(TEXT("BlockAll"));
+                BuildingMesh->SetMobility(EComponentMobility::Static);
+                ++BuildingCount;
+            }
+        }
+
         }
     }
 
