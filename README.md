@@ -8,8 +8,9 @@ An Unreal Engine 5.6 C++ open-world project aiming to recreate Novosibirsk as a 
 - Third-person character with camera lag, walking, sprinting and jumping.
 - Reproducible procedural placeholder city when no map extract is installed.
 - OpenStreetMap GeoJSON pipeline for real road geometry and building footprints.
-- Runtime importer projects WGS84 coordinates into local Unreal coordinates, builds road surfaces and places building-volume proxies.
-- Buildings use OSM height/level tags when available, with safe defaults otherwise.
+- Runtime importer projects WGS84 coordinates into local Unreal coordinates and builds road surfaces with collision.
+- Generated buildings now have an entrance opening, collidable exterior walls, interior floor slabs and simple stair flights between levels.
+- Building heights use OSM height/level tags when available, with safe defaults otherwise.
 
 ## Import real Novosibirsk map data
 
@@ -44,4 +45,4 @@ The default extract covers a substantial central-city area, not the entire Novos
 
 Map geometry is downloaded from OpenStreetMap. © OpenStreetMap contributors, available under the Open Database License (ODbL). Keep attribution with redistributed map extracts and review ODbL obligations before publishing a derivative database.
 
-The first importer intentionally uses lightweight building-volume proxies based on OSM footprint bounds; it does not yet reproduce exact polygon outlines, facade details, private interiors or every building in the city. OSM completeness varies by area. The project has not yet been compiled or run in an Unreal Engine installation.
+The current importer still approximates each building footprint with its axis-aligned bounding rectangle. Interiors are generated greybox shells, not surveyed room layouts; facade detail, doors/windows, lifts, furnishings and exact polygon outlines remain future work. OSM completeness varies by area. The project has not yet been compiled or run in an Unreal Engine installation.
