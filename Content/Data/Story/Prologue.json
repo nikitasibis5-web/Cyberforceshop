@@ -3,32 +3,26 @@
   "chapter_id": "prologue_01",
   "title": "Обратный маршрут",
   "status": "concept",
-  "setting": "fictional_city_inspired_by_novosibirsk",
+  "setting": {
+    "city": "Новосибирск",
+    "country": "Россия",
+    "geography": "real_city",
+    "map_policy": "Use real street names, addresses, districts, landmarks and road connectivity. Never replace the city with a fictional analogue."
+  },
   "time_of_day": "late_evening",
   "mission": {
     "id": "first_shift",
     "title": "Первая смена",
     "objectives": [
-      {
-        "id": "reach_depot",
-        "description": "Добраться до небольшого депо на окраине",
-        "required_count": 1
-      },
-      {
-        "id": "inspect_vehicle",
-        "description": "Осмотреть выданный автомобиль",
-        "required_count": 1
-      },
-      {
-        "id": "complete_delivery",
-        "description": "Доставить первый заказ",
-        "required_count": 1
-      }
+      {"id":"reach_depot","description":"Добраться до небольшого депо в реальном районе Новосибирска (точный адрес выбрать после проверки карты).","required_count":1},
+      {"id":"inspect_vehicle","description":"Осмотреть выданный автомобиль","required_count":1},
+      {"id":"complete_delivery","description":"Доставить первый заказ по реальному городскому маршруту","required_count":1}
     ]
   },
   "notes": [
     "Это стартовая концепция, а не окончательный сценарий.",
     "Главный герой и второстепенные персонажи пока не имеют утверждённых имён.",
-    "Не добавлять насилие или криминальные организации в сюжет без отдельной разработки мотивации и последствий."
+    "Точные адреса миссий должны быть привязаны к проверенным точкам реальной карты.",
+    "Интерьеры без достоверных планов обозначать как игровые реконструкции."
   ]
 }
