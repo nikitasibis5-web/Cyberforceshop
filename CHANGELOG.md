@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 - Expanded real-city map pipeline
+
+- Replaced the small central-city one-shot Overpass query with a configurable, sequential tiled downloader for a broad Novosibirsk urban-area extent.
+- Added a default bbox of 54.75–55.25 N and 82.55–83.35 E.
+- Added serial request pacing, HTTP 429/5xx backoff, OSM way de-duplication, resume support and atomic output writes.
+- Added address, shop and amenity tags to exported feature properties.
+- Updated documentation with Overpass fair-use guidance and PBF recommendations.
+- The expanded GeoJSON has not been downloaded in this environment; the tool is committed and ready to run where Python/network access is available.
+- Multipolygon relations, full-city streaming and exact building geometry remain future work.
+
+# Changelog
+
 ## 0.4.1 - Real Novosibirsk setting
 
 - Fixed the setting to the real city of Novosibirsk, Russia.
