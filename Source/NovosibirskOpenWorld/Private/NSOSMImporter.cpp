@@ -103,7 +103,7 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 if (Pair.Num() >= 2) Points.Add(GeoToLocal(Pair[0]->AsNumber(), Pair[1]->AsNumber()));
             }
             const FString Highway = Properties->GetStringField(TEXT("highway"));
-            double WidthMeters = 8.0;
+            double WidthMeters = DefaultRoadWidthCm / 100.0;
             if (Highway == TEXT("motorway") || Highway == TEXT("trunk")) WidthMeters = 14.0;
             else if (Highway == TEXT("primary") || Highway == TEXT("primary_link")) WidthMeters = 12.0;
             else if (Highway == TEXT("secondary") || Highway == TEXT("tertiary")) WidthMeters = 10.0;
