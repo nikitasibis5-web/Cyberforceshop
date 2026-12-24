@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.6",
   "Category": "Games",
-  "Description": "Open-world action game set in a detailed recreation of Novosibirsk.",
+  "Description": "СЕВЕРНЫЙ КОНТУР — original narrative open-world game inspired by Novosibirsk.",
   "Modules": [
     {
       "Name": "NovosibirskOpenWorld",
@@ -16,5 +16,5 @@
       "Enabled": true
     }
   ],
-  "ProjectVersion": "0.3.0"
+  "ProjectVersion": "0.4.0"
 }
