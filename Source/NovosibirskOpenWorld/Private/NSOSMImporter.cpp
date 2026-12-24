@@ -341,26 +341,50 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                     AddFloorSurface(Floor * FloorHeight, false);
                 AddFloorSurface(Height, false);
 
-                // Extrude each actual footprint edge to create the outer facade.
+                auto AddFacadeQuad = [&](const FVector2D& A, const FVector2D& B,
+                                          float BottomZ, float TopZ)
+                {
+                    if (TopZ <= BottomZ + 1.0f) return;
+                    const FVector2D EdgeVector = B - A;
+                    const FVector2D Edge = EdgeVector.GetSafeNormal();
+                    const FVector WallNormal(Edge.Y, -Edge.X, 0.0f);
+                    const int32 Base = Vertices.Num();
+                    Vertices.Add(FVector(A.X, A.Y, BottomZ));
+                    Vertices.Add(FVector(B.X, B.Y, BottomZ));
+                    Vertices.Add(FVector(B.X, B.Y, TopZ));
+                    Vertices.Add(FVector(A.X, A.Y, TopZ));
+                    for (int32 V = 0; V < 4; ++V) Normals.Add(WallNormal);
+                    const float EdgeUV = EdgeVector.Size() / 300.0f;
+                    UVs.Add(FVector2D(0, BottomZ / 300.0f));
+                    UVs.Add(FVector2D(EdgeUV, BottomZ / 300.0f));
+                    UVs.Add(FVector2D(EdgeUV, TopZ / 300.0f));
+                    UVs.Add(FVector2D(0, TopZ / 300.0f));
+                    Triangles.Add(Base); Triangles.Add(Base + 1); Triangles.Add(Base + 2);
+                    Triangles.Add(Base); Triangles.Add(Base + 2); Triangles.Add(Base + 3);
+                };
+
+                // Extrude the exact outer ring. A provisional doorway is cut into one facade;
+                // surveyed OSM entrance nodes will replace this fallback placement in a later pass.
                 for (int32 I = 0; I < Footprint.Num(); ++I)
                 {
                     const FVector2D& A = Footprint[I];
                     const FVector2D& B = Footprint[(I + 1) % Footprint.Num()];
-                    const FVector2D Edge = (B - A).GetSafeNormal();
-                    const FVector WallNormal(Edge.Y, -Edge.X, 0.0f);
-                    const int32 Base = Vertices.Num();
-                    Vertices.Add(FVector(A.X, A.Y, 0.0f));
-                    Vertices.Add(FVector(B.X, B.Y, 0.0f));
-                    Vertices.Add(FVector(B.X, B.Y, Height));
-                    Vertices.Add(FVector(A.X, A.Y, Height));
-                    for (int32 V = 0; V < 4; ++V)
-                        Normals.Add(WallNormal);
-                    UVs.Add(FVector2D(0, 0));
-                    UVs.Add(FVector2D((B - A).Size() / 300.0, 0));
-                    UVs.Add(FVector2D((B - A).Size() / 300.0, Height / 300.0));
-                    UVs.Add(FVector2D(0, Height / 300.0));
-                    Triangles.Add(Base); Triangles.Add(Base + 1); Triangles.Add(Base + 2);
-                    Triangles.Add(Base); Triangles.Add(Base + 2); Triangles.Add(Base + 3);
+                    const float EdgeLength = static_cast<float>((B - A).Size());
+                    if (I == 0 && EdgeLength > 260.0f && Height > 240.0f)
+                    {
+                        const float HalfDoor = FMath::Min(80.0f, EdgeLength * 0.20f);
+                        const float StartT = 0.5f - HalfDoor / EdgeLength;
+                        const float EndT = 0.5f + HalfDoor / EdgeLength;
+                        const FVector2D DoorA = FMath::Lerp(A, B, StartT);
+                        const FVector2D DoorB = FMath::Lerp(A, B, EndT);
+                        AddFacadeQuad(A, DoorA, 0.0f, Height);
+                        AddFacadeQuad(DoorB, B, 0.0f, Height);
+                        AddFacadeQuad(DoorA, DoorB, 220.0f, Height);
+                    }
+                    else
+                    {
+                        AddFacadeQuad(A, B, 0.0f, Height);
+                    }
                 }
 
                 BuildingMesh->CreateMeshSection_LinearColor(
