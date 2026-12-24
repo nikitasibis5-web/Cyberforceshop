@@ -63,6 +63,16 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
         return;
     }
 
+    // Large collision ground keeps the player supported between imported road segments.
+    UStaticMeshComponent* Ground = NewObject<UStaticMeshComponent>(this, TEXT("OSMGround"));
+    Ground->SetStaticMesh(Cube);
+    Ground->SetupAttachment(SceneRoot);
+    Ground->SetRelativeLocation(FVector(0, 0, -65));
+    Ground->SetRelativeScale3D(FVector(20000.0f, 20000.0f, 1.0f));
+    Ground->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Ground->SetMobility(EComponentMobility::Static);
+    Ground->RegisterComponent();
+
     TArray<FVector> RoadVertices;
     TArray<int32> RoadTriangles;
     TArray<FVector> RoadNormals;
@@ -179,8 +189,8 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
         Roads->RegisterComponent();
         TArray<FLinearColor> Colors;
         TArray<FProcMeshTangent> Tangents;
-        Roads->CreateMeshSection_LinearColor(0, RoadVertices, RoadTriangles, RoadNormals, RoadUVs, Colors, Tangents, false);
-        Roads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Roads->CreateMeshSection_LinearColor(0, RoadVertices, RoadTriangles, RoadNormals, RoadUVs, Colors, Tangents, true);
+        Roads->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     }
 
     UE_LOG(LogTemp, Display, TEXT("OSM import complete: %d road ways, %d building footprints."), RoadCount, BuildingCount);
