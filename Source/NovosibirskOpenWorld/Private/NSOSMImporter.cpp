@@ -251,24 +251,25 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
 
             // Preserve each outer footprint instead of replacing it with an axis-aligned box.
             // Polygon holes are still retained in GeoJSON but are not cut out of this first mesh pass.
-            TArray<TArray<TSharedPtr<FJsonValue>>> PolygonRings;
+            TArray<TArray<TSharedPtr<FJsonValue>>> OuterRings;
             if (GeometryType == TEXT("Polygon"))
             {
-                PolygonRings.Add((*Coordinates)[0]->AsArray());
+                if ((*Coordinates)[0].IsValid())
+                    OuterRings.Add((*Coordinates)[0]->AsArray());
             }
             else
             {
                 for (const TSharedPtr<FJsonValue>& PolygonValue : *Coordinates)
                 {
                     const TArray<TSharedPtr<FJsonValue>> Rings = PolygonValue->AsArray();
-                    if (Rings.Num() > 0) PolygonRings.Add(Rings);
+                    if (Rings.Num() > 0 && Rings[0].IsValid())
+                        OuterRings.Add(Rings[0]->AsArray());
                 }
             }
 
-            for (const TArray<TSharedPtr<FJsonValue>>& Rings : PolygonRings)
+            for (const TArray<TSharedPtr<FJsonValue>>& OuterRing : OuterRings)
             {
-                if (Rings.Num() == 0) continue;
-                const TArray<TSharedPtr<FJsonValue>> OuterRing = Rings[0]->AsArray();
+                if (OuterRing.Num() < 4) continue;
                 TArray<FVector2D> Footprint;
                 Footprint.Reserve(OuterRing.Num());
                 for (const TSharedPtr<FJsonValue>& PointValue : OuterRing)
@@ -287,8 +288,7 @@ void ANSOSMImporter::ImportGeoJSON(const FString& AbsolutePath)
                 TArray<int32> RoofTriangles;
                 if (!TriangulateFootprint(Footprint, RoofTriangles))
                 {
-                    UE_LOG(LogTemp, Warning, TEXT("Skipping building %s: footprint cannot be triangulated."),
-                        *Properties->GetStringField(TEXT("osm_id")));
+                    UE_LOG(LogTemp, Warning, TEXT("Skipping an OSM building: footprint cannot be triangulated."));
                     continue;
                 }
 
