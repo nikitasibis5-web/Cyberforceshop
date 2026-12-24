@@ -91,3 +91,13 @@ Workflow `.github/workflows/package-windows.yml` использует **self-hos
 В репозитории есть отдельный HTML-прототип: [web/index.html](web/index.html). Он открывает интерактивную карту настоящего Новосибирска на данных OpenStreetMap, позволяет ездить по карте с клавиатуры или экранными кнопками, показывает скорость, координаты и простые тестовые задания. Это временный 2D web-прототип, а не готовая замена планируемой 3D-игре на Unreal Engine.
 
 Для публикации настроен workflow GitHub Pages: `.github/workflows/deploy-web.yml`. После успешного запуска адрес сайта будет показан в GitHub Actions → Deploy browser prototype → Deploy. Если GitHub Pages ещё не разрешён в настройках репозитория, один раз выберите Settings → Pages → Build and deployment → Source: GitHub Actions.
+
+
+## Browser 3D build
+
+The temporary browser version is now a Three.js third-person 3D port of the gameplay systems already present in the Unreal source: character movement, camera look, sprinting, jumping, mission objectives, progress rewards, in-game time, and procedural city geometry. It requests real road and building geometry around central Novosibirsk from OpenStreetMap at runtime. If Overpass is unavailable, it displays a clearly labelled fallback test district.
+
+Controls: WASD to move, mouse to look, Shift to sprint, Space to jump, E to interact. On touch devices, use the on-screen controls and drag the scene to look around.
+
+This is a playable 3D prototype, not a finished open-world game: vehicle driving and physics, traffic, detailed interiors, full-city coverage, and a complete story campaign are not implemented yet. The Unreal project remains in the repository unchanged.
+
