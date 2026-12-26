@@ -291,10 +291,12 @@ const beacons=[];
 for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
   if((i===0&&j===0)||(i===3&&j===-3)||(i===-3&&j===3)||(i===0&&j===3))continue;
   const cx=i*BLK,cz=j*BLK;
-  const w=22+rnd()*14,d=22+rnd()*14;
+  const district=Math.abs(i)<=1&&Math.abs(j)<=1?'center':(i>=2&&j<0?'industrial':(i<0&&j>=0?'rail':(i>=2&&j>=0?'river':'residential')));
+  const w=(district==='industrial'?27:district==='center'?24:22)+rnd()*(district==='industrial'?12:district==='center'?10:14),d=(district==='industrial'?27:22)+rnd()*14;
   const dist=Math.hypot(i,j);
-  const h=14+rnd()*30+Math.max(0,5-dist)*rnd()*20;
-  const mats=wallMats[Math.floor(rnd()*wallMats.length)];
+  const h=district==='center'?30+rnd()*34:(district==='industrial'?9+rnd()*15:(district==='rail'?12+rnd()*18:(district==='river'?16+rnd()*22:14+rnd()*20+Math.max(0,4-dist)*rnd()*9)));
+  const palette=district==='industrial'?3:district==='rail'?4:district==='river'?2:district==='center'?1:0;
+  const mats=wallMats[palette];
   const b=new THREE.Mesh(buildGeo(w,h,d),mats);b.position.set(cx,h/2,cz);scene.add(b);
   addCollider(cx,cz,w,d);
   const trim=new THREE.MeshStandardMaterial({color:0x343744,roughness:.72,metalness:.18});
@@ -312,7 +314,9 @@ for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
   if(h>42){const w2=w*.6,d2=d*.6,h2=h*.25;const t=new THREE.Mesh(buildGeo(w2,h2,d2),mats);t.position.set(cx,h+h2/2,cz);scene.add(t);beacons.push(cx,h+h2+1,cz);}
   if(rnd()<.7){
     const col=NEON[Math.floor(rnd()*NEON.length)];
-    const sg=makeSign(SIGNS[Math.floor(rnd()*SIGNS.length)],col);
+    const districtSigns={center:['КАФЕ','ОТЕЛЬ','БАНК','КИНОТЕАТР','24Ч'],industrial:['СКЛАД','АВТОБАЗА','РЕМОНТ','ГРУЗЫ','ЦЕХ'],rail:['КАССЫ','ДЕЖУРНЫЙ','ГРУЗОВОЙ ДВОР','ПУТЬ №4','ДИСПЕТЧЕР'],river:['ПОРТ','ПРИЧАЛ','РЕСТОРАН','МОСТ','НАБЕРЕЖНАЯ'],residential:['ПРОДУКТЫ','АПТЕКА','ПАРИКМАХЕРСКАЯ','МАГАЗИН','ПОЧТА']};
+    const signPool=districtSigns[district]||SIGNS;
+    const sg=makeSign(signPool[Math.floor(rnd()*signPool.length)],col);
     const sw=7+rnd()*4;sg.scale.setScalar(sw/10);
     const y=5+rnd()*Math.max(2,Math.min(h-9,28));
     const face=Math.floor(rnd()*4);let px=cx,pz=cz,ry=0;
