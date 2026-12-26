@@ -44,3 +44,12 @@
 
 - Added configurable, sequential tiled downloader for a broad Novosibirsk urban-area extent.
 - Added serial request pacing, OSM object de-duplication, resume support and atomic output writes.
+
+
+## City and systems pass
+- Added a structured road network with asphalt lanes, sidewalks and dashed lane markings.
+- Reworked player movement with acceleration, friction and substep collision resolution.
+- Reworked vehicle grip, steering response, braking, handbrake slip, body roll/pitch and collision damage condition.
+- Re-aligned story markers with the actual doors used by the prologue.
+- Made warehouse, freight-yard and opera scenes require entering their corresponding buildings.
+- Updated the prologue continuity document and clarified that the browser city remains a stylized blockout rather than a verified street-accurate Novosibirsk map.
