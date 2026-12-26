@@ -247,6 +247,7 @@ function halo(color,sx,sy){
 
 /* ================= ГОРОД ================= */
 const BLK=60,N=4;
+const CITY_EXTENT=300;
 const colliders=[];
 const roundColliders=[];
 const lampPoleInstances=[];
@@ -268,6 +269,14 @@ const rnd=rng(1994);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),new THREE.MeshStandardMaterial({map:t,roughness:.35,metalness:.2}));
   ground.rotation.x=-Math.PI/2;scene.add(ground);
 })();
+(function buildRoadNetwork(){
+ const asphalt=new THREE.MeshStandardMaterial({color:0x171b22,roughness:.96}),laneMat=new THREE.MeshStandardMaterial({color:0xb6a98a,roughness:.8,transparent:true,opacity:.58}),sidewalk=new THREE.MeshStandardMaterial({color:0x30333a,roughness:.92});
+ const roadV=new THREE.InstancedMesh(new THREE.PlaneGeometry(14,600).rotateX(-Math.PI/2),asphalt,9),roadH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,14).rotateX(-Math.PI/2),asphalt,9),curbV=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2,600).rotateX(-Math.PI/2),sidewalk,18),curbH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,2.2).rotateX(-Math.PI/2),sidewalk,18),dashV=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.035,4.2),laneMat,9*39),dashH=new THREE.InstancedMesh(new THREE.BoxGeometry(4.2,.035,.16),laneMat,9*39);
+ const m=new THREE.Matrix4();let vi=0,hi=0,curbi=0,curbh=0,dv=0,dh=0;
+ for(let i=-4;i<=4;i++){const lane=30+i*60;m.makeTranslation(lane,.025,0);roadV.setMatrixAt(vi++,m);m.makeTranslation(0,.026,lane);roadH.setMatrixAt(hi++,m);for(const side of[-1,1]){m.makeTranslation(lane+side*8.15,.04,0);curbV.setMatrixAt(curbi++,m);m.makeTranslation(0,.041,lane+side*8.15);curbH.setMatrixAt(curbh++,m);}for(let z=-285;z<=285;z+=15){m.makeTranslation(lane,.055,z);dashV.setMatrixAt(dv++,m);}for(let x=-285;x<=285;x+=15){m.makeTranslation(x,.056,lane);dashH.setMatrixAt(dh++,m);}}
+ roadV.count=vi;roadH.count=hi;curbV.count=curbi;curbH.count=curbh;dashV.count=dv;dashH.count=dh;for(const mesh of[roadV,roadH,curbV,curbH,dashV,dashH])mesh.instanceMatrix.needsUpdate=true;scene.add(roadV,roadH,curbV,curbH,dashV,dashH);
+
+})();
 (function(){
   const r = new THREE.Mesh(new THREE.PlaneGeometry(200, 1400).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color: 0x0a1420, roughness: 0.15, metalness: 0.7}));
   r.position.set(390, 0.05, 0);scene.add(r);
@@ -283,10 +292,12 @@ const beacons=[];
 for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
   if((i===0&&j===0)||(i===3&&j===-3)||(i===-3&&j===3)||(i===0&&j===3))continue;
   const cx=i*BLK,cz=j*BLK;
-  const w=22+rnd()*14,d=22+rnd()*14;
+  const district=Math.abs(i)<=1&&Math.abs(j)<=1?'center':(i>=2&&j<0?'industrial':(i<0&&j>=0?'rail':(i>=2&&j>=0?'river':'residential')));
+  const w=(district==='industrial'?27:district==='center'?24:22)+rnd()*(district==='industrial'?12:district==='center'?10:14),d=(district==='industrial'?27:22)+rnd()*14;
   const dist=Math.hypot(i,j);
-  const h=14+rnd()*30+Math.max(0,5-dist)*rnd()*20;
-  const mats=wallMats[Math.floor(rnd()*wallMats.length)];
+  const h=district==='center'?30+rnd()*34:(district==='industrial'?9+rnd()*15:(district==='rail'?12+rnd()*18:(district==='river'?16+rnd()*22:14+rnd()*20+Math.max(0,4-dist)*rnd()*9)));
+  const palette=district==='industrial'?3:district==='rail'?4:district==='river'?2:district==='center'?1:0;
+  const mats=wallMats[palette];
   const b=new THREE.Mesh(buildGeo(w,h,d),mats);b.position.set(cx,h/2,cz);scene.add(b);
   addCollider(cx,cz,w,d);
   const trim=new THREE.MeshStandardMaterial({color:0x343744,roughness:.72,metalness:.18});
@@ -304,7 +315,9 @@ for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
   if(h>42){const w2=w*.6,d2=d*.6,h2=h*.25;const t=new THREE.Mesh(buildGeo(w2,h2,d2),mats);t.position.set(cx,h+h2/2,cz);scene.add(t);beacons.push(cx,h+h2+1,cz);}
   if(rnd()<.7){
     const col=NEON[Math.floor(rnd()*NEON.length)];
-    const sg=makeSign(SIGNS[Math.floor(rnd()*SIGNS.length)],col);
+    const districtSigns={center:['КАФЕ','ОТЕЛЬ','БАНК','КИНОТЕАТР','24Ч'],industrial:['СКЛАД','АВТОБАЗА','РЕМОНТ','ГРУЗЫ','ЦЕХ'],rail:['КАССЫ','ДЕЖУРНЫЙ','ГРУЗОВОЙ ДВОР','ПУТЬ №4','ДИСПЕТЧЕР'],river:['ПОРТ','ПРИЧАЛ','РЕСТОРАН','МОСТ','НАБЕРЕЖНАЯ'],residential:['ПРОДУКТЫ','АПТЕКА','ПАРИКМАХЕРСКАЯ','МАГАЗИН','ПОЧТА']};
+    const signPool=districtSigns[district]||SIGNS;
+    const sg=makeSign(signPool[Math.floor(rnd()*signPool.length)],col);
     const sw=7+rnd()*4;sg.scale.setScalar(sw/10);
     const y=5+rnd()*Math.max(2,Math.min(h-9,28));
     const face=Math.floor(rnd()*4);let px=cx,pz=cz,ry=0;
@@ -1337,23 +1350,18 @@ function updatePlayer(dt, ix, iy){
     desiredVZ = dz * targetSpeed;
     player.yaw = lerpAngle(player.yaw, Math.atan2(dx, dz), Math.min(1, dt*12));
   }
-  if (desiredVX !== 0 || desiredVZ !== 0) {
-    player.vel.x += (desiredVX - player.vel.x) * Math.min(1, dt * 8);
-    player.vel.z += (desiredVZ - player.vel.z) * Math.min(1, dt * 8);
-  } else {
-    player.vel.x -= player.vel.x * Math.min(1, dt * 10);
-    player.vel.z -= player.vel.z * Math.min(1, dt * 10);
-    if (Math.abs(player.vel.x) < 0.1) player.vel.x = 0;
-    if (Math.abs(player.vel.z) < 0.1) player.vel.z = 0;
-  }
-  player.pos.x += player.vel.x * dt;
-  player.pos.z += player.vel.z * dt;
+  const response=mg>.05?(wantSprint?10.5:13.5):9.0,blend=1-Math.exp(-response*dt);
+  player.vel.x+=(desiredVX-player.vel.x)*blend;player.vel.z+=(desiredVZ-player.vel.z)*blend;
+  if(mg<.05){const friction=Math.exp(-7.5*dt);player.vel.x*=friction;player.vel.z*=friction;if(Math.hypot(player.vel.x,player.vel.z)<.06)player.vel.set(0,player.vel.y,0);}
+  // Small physics steps keep fast diagonal movement from tunnelling through walls.
+  const steps=Math.max(1,Math.ceil(dt/.0125)),sub=dt/steps;
+  for(let i=0;i<steps;i++){player.pos.x+=player.vel.x*sub;const hitX=insideBuilding?collideInterior(player.pos,.45):collideCircle(player.pos,.45);if(hitX)player.vel.x*=.12;player.pos.z+=player.vel.z*sub;const hitZ=insideBuilding?collideInterior(player.pos,.45):collideCircle(player.pos,.45);if(hitZ)player.vel.z*=.12;}
   if (!player.onGround) {
     player.yVel -= GRAVITY * dt;
     player.pos.y += player.yVel * dt;
     const groundY=insideBuilding?-80:0;if(player.pos.y<=groundY){player.pos.y=groundY;player.yVel=0;player.onGround=true;}
   }
-  if(!insideBuilding){collideCircle(player.pos,.45);const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){player.pos.x+=dx/d*(2.3-d);player.pos.z+=dz/d*(2.3-d);}player.pos.x=clamp(player.pos.x,-290,290);player.pos.z=clamp(player.pos.z,-290,290);}else{collideInterior(player.pos,.45);player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
+  if(!insideBuilding){const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){const nx=dx/d,nz=dz/d;player.pos.x+=nx*(2.3-d);player.pos.z+=nz*(2.3-d);const toward=player.vel.x*nx+player.vel.z*nz;if(toward<0){player.vel.x-=nx*toward;player.vel.z-=nz*toward;}}player.pos.x=clamp(player.pos.x,-CITY_EXTENT+10,CITY_EXTENT-10);player.pos.z=clamp(player.pos.z,-CITY_EXTENT+10,CITY_EXTENT-10);}else{collideInterior(player.pos,.45);player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
   // Анимация
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if(spd>.1){player.phase+=spd*dt*1.8;animHuman(dan,player.phase,Math.min(1,spd/5));}else animHuman(dan,0,0);
