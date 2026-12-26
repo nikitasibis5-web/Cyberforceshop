@@ -348,7 +348,7 @@ const sweep=new THREE.SpotLight(0xfff4d6,250,160,.22,.6,1.2);
   const hl=halo('#fff1c0',14,14);hl.position.set(16,19,16);scene.add(hl);
   sweep.position.set(16,19,16);scene.add(sweep,sweep.target);
 })();
-const WAREHOUSE_POS=V3(180,0,-180);
+const WAREHOUSE_POS=V3(180,0,-162);
 (function(){
   const w=new THREE.Mesh(new THREE.BoxGeometry(34,12,26),new THREE.MeshStandardMaterial({color:0x3a2c2c,roughness:.9}));
   w.position.set(180,6,-180);scene.add(w);addCollider(180,-180,34,26);
@@ -361,7 +361,7 @@ const WAREHOUSE_POS=V3(180,0,-180);
     c.position.set(x,1.3,z);scene.add(c);addCollider(x,z,6,2.5);
   }
 })();
-const FREIGHT_YARD_POS=V3(-180,0,180);
+const FREIGHT_YARD_POS=V3(-180,0,211.5);
 (function(){
   const dome = new THREE.Mesh(new THREE.SphereGeometry(28, 24, 12, 0, Math.PI*2, 0, Math.PI/2),new THREE.MeshStandardMaterial({color: 0x1a3a5a, roughness: .4, metalness: .6}));
   dome.position.set(-180, 0, 180);scene.add(dome);addCollider(-180, 180, 56, 56);
@@ -370,7 +370,7 @@ const FREIGHT_YARD_POS=V3(-180,0,180);
   const s=makeSign('ГРУЗОВОЙ ДВОР','#05d9e8');s.scale.setScalar(2.5);s.position.set(-180, 12, 210);scene.add(s);
   const hl=halo('#05d9e8', 40, 20); hl.position.set(-180, 8, 205); scene.add(hl);
 })();
-const SQUARE_POS=V3(0, 0, 180);
+const SQUARE_POS=V3(-20, 0, 197.9);
 (function(){
   const opera = new THREE.Mesh(new THREE.BoxGeometry(50, 22, 30), new THREE.MeshStandardMaterial({color: 0x4a4035, roughness:.8}));
   opera.position.set(-20, 11, 210); scene.add(opera); addCollider(-20, 210, 50, 30);
@@ -1198,51 +1198,13 @@ function onEnterCar(){
   }
 }
 function checkMission(){
-  if(state !== 'play' || insideBuilding || !markerTarget) return;
-  const px = player.inCar ? car.pos.x : player.pos.x;
-  const pz = player.inCar ? car.pos.z : player.pos.z;
-  const d = Math.hypot(px - markerTarget.pos.x, pz - markerTarget.pos.z);
-  if (d > markerTarget.radius) return;
-  if (stage === 'warehouse') {
-    if (player.inCar) { say('Выйди из машины (F), чтобы войти внутрь', 2500); return; }
-    stage = 'warehouse_enter'; hideMarker(); setObj('Осмотри склад');
-    addXP(50);
-    schedule([
-      {t:0.5,fn:()=>say('Склад пуст. На полу свежие следы шин.', 3500)},
-      {t:4.5,fn:()=>say('На стене мигает аварийный радиотерминал:', 3500)},
-      {t:8,fn:()=>say('<i>«Илья, найди диспетчера Седова у старой станции. Он видел состав перед исчезновением.»</i>', 5000)},
-      {t:13.5,fn:()=>say('<b>Илья:</b> «Седов...»', 2000)},
-      {t:16,fn:()=>{stage = 'freight_yard';setObj('Найди диспетчера Седова на грузовом дворе', 'Синий маркер');setMarker(FREIGHT_YARD_POS, '#05d9e8');}},
-    ]);
-  }
-  else if (stage === 'freight_yard') {
-    if (player.inCar) return;
-    stage = 'freight_yard_enter'; hideMarker(); setObj('Разговор с диспетчером Седовым');
-    addXP(50);
-    schedule([
-      {t:0.5,fn:()=>say('<b>Седов:</b> «Ветров? Я думал, ты больше не вернёшься.»', 3000)},
-      {t:4,fn:()=>say('<b>Илья:</b> «Что произошло с поездом?»', 2000)},
-      {t:6,fn:()=>say('<b>Седов:</b> «Состав ушёл по расписанию. Но на конечную не прибыл. В журнале вместо маршрута — пустая строка.»', 4000)},
-      {t:10.5,fn:()=>say('<b>Седов:</b> «Последний сигнал шёл к площади у Оперного. Там дежурит человек по прозвищу Маяк.»', 4000)},
-      {t:15,fn:()=>say('<b>Илья:</b> «Почему ты молчал все эти годы?»', 2000)},
-      {t:17.5,fn:()=>say('<b>Седов:</b> «Потому что следующий в списке исчезнувших был я.»', 3000)},
-      {t:21,fn:()=>{stage = 'square';setObj('Найди Маяка у Оперного театра', 'Жёлтый маркер');setMarker(SQUARE_POS, '#ffd300');}},
-    ]);
-  }
-  else if (stage === 'square') {
-    if (player.inCar) return;
-    stage = 'square_enter'; hideMarker(); setObj('Встреча с Маяком');
-    addXP(75);
-    schedule([
-      {t:0.5,fn:()=>say('<b>Маяк:</b> «Илья Ветров. Я ждал, когда ты услышишь передачу.»', 4500)},
-      {t:5.5,fn:()=>say('<b>Илья:</b> «Кто передавал сигнал?»', 2000)},
-      {t:8,fn:()=>say('<b>Маяк:</b> «Твоя сестра оставила не сообщение. Она оставила координаты.»', 4000)},
-      {t:12.5,fn:()=>say('<b>Илья:</b> «Тогда скажи, где её искать.»', 2500)},
-      {t:15.5,fn:()=>say('<b>Маяк:</b> «За городом есть закрытая станция. Но если поедешь туда — обратно вернёшься уже другим.»', 4000)},
-      {t:20,fn:()=>{say('<i>Маяк выключает передатчик. На частоте остаётся чужое дыхание...</i>', 4000);stage = 'done';setTimeout(endGame, 4000);}},
-    ]);
-  }
+ if(state!=='play'||insideBuilding||!markerTarget)return;
+ const px=player.inCar?car.pos.x:player.pos.x,pz=player.inCar?car.pos.z:player.pos.z,d=Math.hypot(px-markerTarget.pos.x,pz-markerTarget.pos.z);if(d>markerTarget.radius)return;
+ if(stage==='warehouse'){if(player.inCar){say('Остановись и выйди из машины, чтобы осмотреть склад.',2200);return;}stage='warehouse_door';hideMarker();setObj('Войди в склад №7','Подойди к двери и нажми F');say('Следы шин ведут внутрь. Дверь не заперта.',2600);return;}
+ if(stage==='freight_yard'){if(player.inCar)return;stage='freight_yard_door';hideMarker();setObj('Найди диспетчерскую грузового двора','Войди в здание');say('На двери висит табличка «Диспетчерская».',2200);return;}
+ if(stage==='square'){if(player.inCar)return;stage='square_door';hideMarker();setObj('Войди в Оперный театр','Маяк ждёт внутри');say('Свет на служебном входе мигает три раза.',2200);return;}
 }
+
 function endGame(){
   state='end';clearTimers();document.body.classList.remove('play');document.body.classList.add('cine');
   setTimeout(()=>{$('end').style.display='flex';},2500);
@@ -1250,7 +1212,11 @@ function endGame(){
 
 /* ================= ДЕЙСТВИЯ ================= */
 function nearestBuildingEntry(){if(insideBuilding||player.inCar)return null;let best=null,dist=4.2;for(const b of buildingEntrances){const d=Math.hypot(player.pos.x-b.pos.x,player.pos.z-b.pos.z);if(d<dist){dist=d;best=b;}}return best;}
-function enterBuilding(b){buildingReturn={pos:player.pos.clone(),yaw:player.yaw,entry:b};insideBuilding=true;interiorRoot.visible=true;wall.color.setHSL((b.seed*.137)%1,.12,.48);floor.color.setHex(b.seed%3===0?0x514b45:b.seed%3===1?0x454a50:0x564638);player.vel.set(0,0,0);player.yVel=0;player.onGround=true;player.pos.set(0,-80,0);player.yaw=0;dan.position.copy(player.pos);dan.visible=true;if(b.door)b.door.rotation.y=-1.05;interiorDoor.rotation.y=-1.05;$('mini').style.display='none';setObj(b.name,'Осмотрись. Нажми F или кнопку действия, чтобы выйти.');say('Дверь закрывается за спиной...',1800);}
+function enterBuilding(b){buildingReturn={pos:player.pos.clone(),yaw:player.yaw,entry:b};player.lastSafePos.copy(player.pos);insideBuilding=true;interiorRoot.visible=true;wall.color.setHSL((b.seed*.137)%1,.12,.48);floor.color.setHex(b.seed%3===0?0x514b45:b.seed%3===1?0x454a50:0x564638);player.vel.set(0,0,0);player.yVel=0;player.onGround=true;player.pos.set(0,-80,0);player.yaw=0;dan.position.copy(player.pos);dan.visible=true;if(b.door)b.door.rotation.y=-1.05;interiorDoor.rotation.y=-1.05;$('mini').style.display='none';setObj(b.name,'Осмотрись. Нажми F или кнопку действия, чтобы выйти.');say('Дверь закрывается за спиной...',1800);
+ if(stage==='warehouse_door'&&/склад/i.test(b.name)){stage='warehouse_enter';addXP(50);setObj('Осмотри радиотерминал','В помещении мигает аварийная панель');schedule([{t:1,fn:()=>say('Склад пуст. На полу свежие следы шин, ведущие к погрузочной рампе.',3800)},{t:5,fn:()=>say('На стене мигает аварийный радиотерминал. В памяти осталась запись последней смены.',4200)},{t:10,fn:()=>say('<i>«Илья, найди диспетчера Седова на грузовом дворе. Он видел состав перед исчезновением.»</i>',5000)},{t:16,fn:()=>{stage='freight_yard';setObj('Найди диспетчера Седова на грузовом дворе','Синий маркер');setMarker(FREIGHT_YARD_POS,'#05d9e8');}}]);}
+ else if(stage==='freight_yard_door'&&b.name==='Грузовой двор'){stage='freight_yard_enter';addXP(50);setObj('Разговор с диспетчером Седовым');schedule([{t:.5,fn:()=>say('<b>Седов:</b> «Ветров? Я думал, ты больше не вернёшься.»',3000)},{t:4,fn:()=>say('<b>Илья:</b> «Что произошло с поездом?»',2200)},{t:6.5,fn:()=>say('<b>Седов:</b> «Состав ушёл по расписанию. Но на конечную не прибыл. В журнале вместо маршрута — пустая строка.»',4200)},{t:11,fn:()=>say('<b>Седов:</b> «Последний сигнал шёл к площади у Оперного. Там дежурит человек по прозвищу Маяк.»',4200)},{t:16,fn:()=>say('<b>Седов:</b> «Я молчал, потому что следующим в списке исчезнувших был я.»',3600)},{t:21,fn:()=>{stage='square';setObj('Найди Маяка у Оперного театра','Жёлтый маркер');setMarker(SQUARE_POS,'#ffd300');}}]);}
+ else if(stage==='square_door'&&b.name==='Оперный театр'){stage='square_enter';addXP(75);setObj('Встреча с Маяком');schedule([{t:.5,fn:()=>say('<b>Маяк:</b> «Илья Ветров. Я ждал, когда ты услышишь передачу.»',4200)},{t:5,fn:()=>say('<b>Илья:</b> «Кто передавал сигнал?»',2200)},{t:7.5,fn:()=>say('<b>Маяк:</b> «Надежда оставила не сообщение. Она оставила координаты.»',4200)},{t:12,fn:()=>say('<b>Илья:</b> «Тогда скажи, где её искать.»',2600)},{t:15.5,fn:()=>say('<b>Маяк:</b> «За городом есть закрытая станция. Но если поедешь туда — обратно вернёшься уже другим.»',4400)},{t:21,fn:()=>{say('<i>Маяк выключает передатчик. На частоте остаётся чужое дыхание...</i>',4000);stage='done';setTimeout(endGame,4000);}}]);}
+}
 function exitBuilding(){if(!insideBuilding)return;insideBuilding=false;interiorRoot.visible=false;if(buildingReturn){player.pos.copy(buildingReturn.pos);player.yaw=buildingReturn.yaw;if(buildingReturn.entry?.door)buildingReturn.entry.door.rotation.y=0;}interiorDoor.rotation.y=0;buildingReturn=null;dan.position.copy(player.pos);$('mini').style.display='';setObj('Вернись к расследованию');}
 function act(){
   if(state!=='play' || player.dead) return;
