@@ -1147,13 +1147,13 @@ function seatDriver(){
   seatTransition={type:'enter',elapsed:0,duration:.42,from:dan.position.clone(),fromYaw:dan.rotation.y};
 }
 function standDriver(){
-  car.mesh.updateMatrixWorld(true);car.mesh.attach(dan);const from=dan.position.clone(),fromYaw=dan.rotation.y;
+  car.mesh.updateMatrixWorld(true);scene.attach(dan);const from=dan.position.clone(),fromYaw=dan.rotation.y;
   seatTransition={type:'exit',elapsed:0,duration:.36,from,fromYaw,to:player.pos.clone(),toYaw:player.yaw};
 }
 function updateSeatTransition(dt){
   if(!seatTransition)return;const tr=seatTransition;tr.elapsed+=dt;const k=smooth(tr.elapsed/tr.duration);
   if(tr.type==='enter'){
-    const target=car.mesh.localToWorld(V3(-.43,.30,-.25));dan.position.lerpVectors(tr.from,target,k);dan.rotation.y=lerpAngle(tr.fromYaw,car.h,k);poseDriver(k);
+    car.mesh.updateMatrixWorld(true);const target=car.mesh.localToWorld(V3(-.43,.30,-.25));dan.position.lerpVectors(tr.from,target,k);dan.rotation.y=lerpAngle(tr.fromYaw,car.h,k);poseDriver(k);
     if(k>=1){car.mesh.attach(dan);dan.position.set(-.43,.30,-.25);dan.rotation.set(0,0,0);poseDriver(1);seatTransition=null;}
   }else{
     dan.position.lerpVectors(tr.from,tr.to,k);dan.rotation.y=lerpAngle(tr.fromYaw,tr.toYaw,k);poseDriver(1-k);
