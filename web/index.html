@@ -170,6 +170,8 @@ loadSettings();
 /* ================= СЦЕНА ================= */
 const renderer = new THREE.WebGLRenderer({canvas:$('game'),antialias:true,powerPreference:'high-performance'});
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080b14);
@@ -615,6 +617,19 @@ function updatePed(p, dt){
 
 /* ================= ТРАФИК ================= */
 const traffic = [];
+const trafficLights=[];
+const SIGNAL_CYCLE=18;
+function trafficPhase(){return time%SIGNAL_CYCLE;}
+function trafficGreenForHeading(h){const p=trafficPhase();const vertical=Math.abs(Math.sin(h))<.5;return vertical?(p<8):(p>=10&&p<17);}
+function buildTrafficSignal(x,z,axis){
+  const g=new THREE.Group(),poleMat=new THREE.MeshStandardMaterial({color:0x252a32,metalness:.55,roughness:.5}),caseMat=new THREE.MeshStandardMaterial({color:0x11151c,metalness:.25,roughness:.55});
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,4.2,8),poleMat);pole.position.y=2.1;g.add(pole);
+  const box=new THREE.Mesh(new THREE.BoxGeometry(.48,1.22,.34),caseMat);box.position.set(0,4.35,0);g.add(box);
+  const bulbs=[];for(let i=0;i<3;i++){const mat=new THREE.MeshStandardMaterial({color:0x171717,emissive:[0x330000,0x332200,0x003300][i],emissiveIntensity:.08});const bulb=new THREE.Mesh(new THREE.SphereGeometry(.135,10,8),mat);bulb.position.set(0,4.75-i*.4,.19);g.add(bulb);bulbs.push(bulb);}
+  g.position.set(x,0,z);scene.add(g);trafficLights.push({group:g,bulbs,axis});
+}
+(function createTrafficLights(){for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){const x=30+60*i,z=30+60*j;buildTrafficSignal(x+7,z-6,'vertical');buildTrafficSignal(x-6,z+7,'horizontal');}})();
+function syncTrafficLights(){const p=trafficPhase(),v=p<8,h=p>=10&&p<17,y=(p>=8&&p<10)||(p>=17);for(const l of trafficLights){const active=l.axis==='vertical'?v:h;const yellow=y;const states=[!active&&!yellow,yellow,active];l.bulbs.forEach((b,i)=>{const on=states[i];b.material.color.setHex(on?[0xff3030,0xffc42d,0x35ef72][i]:0x171717);b.material.emissive.setHex(on?[0xff0808,0xffa500,0x08d85a][i]:0x080808);b.material.emissiveIntensity=on?1.8:.04;});}}
 function spawnTrafficCar(){
   const colors = [0x2a4d8f, 0xd9d9d9, 0x2e2e33, 0xb59a2a, 0x1f6b4a, 0x6b2a6b, 0x8a4a2a];
   const m = makeCar(colors[Math.floor(Math.random()*colors.length)], false); scene.add(m);
@@ -646,6 +661,9 @@ function updateTrafficCar(t, dt){
     const px = player.inCar ? car.pos.x : player.pos.x, pz = player.inCar ? car.pos.z : player.pos.z;
     const pdx = px - t.x, pdz = pz - t.z, pd = Math.hypot(pdx, pdz);
     if(pd<5&&pd>.01&&(pdx*fx+pdz*fz)/pd>.5)blocked=true;
+    const vertical=Math.abs(fx)<.5;
+    if(vertical){const ix=Math.round((t.x-30)/60)*60+30;const nextZ=fz>0?Math.ceil((t.z-30)/60)*60+30:Math.floor((t.z-30)/60)*60+30;const ahead=(nextZ-t.z)*fz;if(Math.abs(t.x-ix)<5&&ahead>0&&ahead<13&&!trafficGreenForHeading(t.h))blocked=true;}
+    else{const iz=Math.round((t.z-30)/60)*60+30;const nextX=fx>0?Math.ceil((t.x-30)/60)*60+30:Math.floor((t.x-30)/60)*60+30;const ahead=(nextX-t.x)*fx;if(Math.abs(t.z-iz)<5&&ahead>0&&ahead<13&&!trafficGreenForHeading(t.h))blocked=true;}
     if(!player.inCar&&pd<1.65&&t.speed>7){const d=pd||1;damagePlayer(16);player.pos.x+=pdx/d*2.2;player.pos.z+=pdz/d*2.2;player.vel.x+=pdx/d*2;player.vel.z+=pdz/d*2;t.speed*=.42;shake=Math.max(shake,.35);say('<span style="color:#ff7373">Вас задел автомобиль</span>',900);}
     for (const p of police) {
       if (p.dead) continue;
@@ -657,6 +675,7 @@ function updateTrafficCar(t, dt){
   }
   const fx = Math.sin(t.h), fz = Math.cos(t.h);
   t.x += fx * t.speed * dt; t.z += fz * t.speed * dt;
+  for(const p of peds){if(p.dead)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,d=Math.hypot(dx,dz);if(d<1.9&&t.speed>6){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(12,t.speed*.55));t.speed*=.58;player.wanted=Math.min(5,player.wanted+1);shake=Math.max(shake,.25);}}
   if (t.turnCooldown > 0) t.turnCooldown -= dt;
   const atX = Math.abs(t.x - Math.round((t.x-30)/60)*60 - 30) < 2;
   const atZ = Math.abs(t.z - Math.round((t.z-30)/60)*60 - 30) < 2;
@@ -1100,7 +1119,7 @@ function setMarker(pos, color='#ff3b4a'){
 function hideMarker(){ marker.visible = false; markerTarget = null; }
 
 function seatDriver(){
-  car.mesh.add(dan);dan.position.set(-.43,.25,-.25);dan.rotation.set(0,0,0);dan.scale.set(.78,.78,.78);dan.visible=true;
+  car.mesh.add(dan);dan.position.set(-.43,.30,-.25);dan.rotation.set(0,0,0);dan.scale.set(1,1,1);dan.visible=true;
   const u=dan.userData;u.armL.rotation.x=-.78;u.armR.rotation.x=-.78;u.elbowL.rotation.x=-.45;u.elbowR.rotation.x=-.45;u.legL.rotation.x=-.72;u.legR.rotation.x=-.72;u.kneeL.rotation.x=1.05;u.kneeR.rotation.x=1.05;u.torso.rotation.x=-.04;
 }
 function standDriver(){
@@ -1321,9 +1340,12 @@ let shake = 0;
 function collideCar(c){
   let hit = false;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), p = V3();
+  if(c===car){for(const t of traffic){const dx=c.pos.x-t.x,dz=c.pos.z-t.z,d=Math.hypot(dx,dz),min=3.55;if(d>0.001&&d<min){const nx=dx/d,nz=dz/d,push=min-d;c.pos.x+=nx*push;c.pos.z+=nz*push;t.x-=nx*push*.35;t.z-=nz*push*.35;c.speed*=.62;c.vx*=.62;c.vz*=.62;t.speed*=.72;t.stop=Math.max(t.stop,.35);hit=true;shake=Math.max(shake,.28);}}}
   const corners=[[-.78,1.72],[.78,1.72],[-.78,-1.72],[.78,-1.72],[0,1.95],[0,-1.95]];
   for(const [lx,lz] of corners){p.set(c.pos.x+Math.cos(c.h)*lx+Math.sin(c.h)*lz,0,c.pos.z-Math.sin(c.h)*lx+Math.cos(c.h)*lz);const ox=p.x,oz=p.z;if(collideCircle(p,.62)){c.pos.x+=p.x-ox;c.pos.z+=p.z-oz;hit=true;}}
-  if(Math.abs(c.speed)>13){
+  if(c===car&&player.inCar&&Math.abs(c.speed)>5){
+    for(const p of peds){if(p.dead)continue;const dx=p.pos.x-c.pos.x,dz=p.pos.z-c.pos.z,d=Math.hypot(dx,dz);if(d<2.35){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(16,Math.abs(c.speed)*.58));c.speed*=.68;c.vx*=.68;c.vz*=.68;player.wanted=Math.min(5,player.wanted+1);shake=Math.max(shake,.4);say('<span style="color:#ffcf55">Столкновение с пешеходом</span>',1200);}}}
+  if(Math.abs(c.speed)>8){
     for(const o of lampPoleInstances){
       if(o.broken||Math.hypot(c.pos.x-o.x,c.pos.z-o.z)>3.2)continue;
       o.broken=true;o.obstacle.broken=true;
@@ -1348,7 +1370,7 @@ function driveCar(c,dt,throttle,steerIn,handbrake){
  const maxF=34,maxR=10,accel=22,brake=46,drag=.52;let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=fz,rz=-fx,longitudinal=(c.vx||0)*fx+(c.vz||0)*fz,lateral=(c.vx||0)*rx+(c.vz||0)*rz;
  if(throttle>.04){if(longitudinal<0)longitudinal=Math.min(0,longitudinal+brake*dt);else longitudinal+=throttle*accel*(1-longitudinal/maxF)*dt;}else if(throttle<-.04){if(longitudinal>0)longitudinal=Math.max(0,longitudinal-brake*(-throttle)*dt);else longitudinal+=throttle*accel*.48*dt;}else longitudinal*=Math.max(0,1-drag*dt);
  if(handbrake){longitudinal*=Math.max(0,1-1.8*dt);lateral*=Math.max(0,1-1.9*dt);}else lateral*=Math.exp(-7.5*dt);
- longitudinal=clamp(longitudinal,-maxR,maxF);const sf=1/(1+Math.abs(longitudinal)/17),maxSteer=handbrake?.72:.58*sf+.08;c.steer+=(steerIn*maxSteer-c.steer)*Math.min(1,dt*7.5);c.h+=Math.tan(c.steer)*longitudinal/2.85*clamp(Math.abs(longitudinal)/3,0,1)*dt;
+ longitudinal=clamp(longitudinal,-maxR,maxF);const sf=1/(1+Math.abs(longitudinal)/17),maxSteer=handbrake?.72:.58*sf+.08;c.steer+=(-steerIn*maxSteer-c.steer)*Math.min(1,dt*7.5);c.h+=Math.tan(c.steer)*longitudinal/2.85*clamp(Math.abs(longitudinal)/3,0,1)*dt;
  fx=Math.sin(c.h);fz=Math.cos(c.h);rx=fz;rz=-fx;c.vx=fx*longitudinal+rx*lateral;c.vz=fz*longitudinal+rz*lateral;c.speed=longitudinal;c.pos.x+=c.vx*dt;c.pos.z+=c.vz*dt;c.pos.x=clamp(c.pos.x,-290,290);c.pos.z=clamp(c.pos.z,-290,290);const impact=collideCar(c);if(impact&&player.inCar&&Math.abs(longitudinal)>16)damagePlayer(Math.min(24,(Math.abs(longitudinal)-12)*.8));c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;
  const roll=-c.steer*longitudinal*.022;c.mesh.rotation.z+=(roll-c.mesh.rotation.z)*Math.min(1,dt*5);if(c.mesh.userData.wheels){const spin=longitudinal*dt/.35;for(const w of c.mesh.userData.wheels){w.pivot.children[0].rotation.x=(w.pivot.children[0].rotation.x+spin)%(Math.PI*2);if(w.isFront)w.pivot.rotation.y=c.steer;}}if(c.mesh.userData.steeringWheel)c.mesh.userData.steeringWheel.rotation.z=-c.steer*1.8;if(c.mesh.userData.tailLights){const braking=(throttle<-.05&&longitudinal>0)||handbrake;for(const tl of c.mesh.userData.tailLights)tl.material.color.setHex(braking?0xff0000:0x8e1111);}
 }
@@ -1429,6 +1451,7 @@ function update(dt){
   if (settingsOpen) { renderer.render(scene,camera); return; }
 
   weather(dt);
+  syncTrafficLights();
   sweep.target.position.set(Math.sin(time*.5)*45+10,0,45+Math.cos(time*.5)*12);
   if(marker.visible) marker.material.opacity=.18+.08*Math.sin(time*3);
 
