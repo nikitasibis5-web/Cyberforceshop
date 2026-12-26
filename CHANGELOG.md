@@ -53,3 +53,6 @@
 - Re-aligned story markers with the actual doors used by the prologue.
 - Made warehouse, freight-yard and opera scenes require entering their corresponding buildings.
 - Updated the prologue continuity document and clarified that the browser city remains a stylized blockout rather than a verified street-accurate Novosibirsk map.
+
+- Added distinct procedural city zones with different building heights, proportions, palettes and local signage.
+- Added visible vehicle condition feedback and engine smoke as collision damage accumulates.
