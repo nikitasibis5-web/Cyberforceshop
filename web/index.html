@@ -187,7 +187,7 @@ function applyGraphics(){
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   resize();
   if (typeof rain !== 'undefined') rain.visible = settings.rain;
-  const shadows=settings.quality==='high';moon.castShadow=shadows;moon.shadow.mapSize.set(shadows?2048:512,shadows?2048:512);renderer.shadowMap.enabled=shadows;
+  const shadows=settings.quality==='high';moon.castShadow=shadows;moon.shadow.mapSize.set(shadows?2048:512,shadows?2048:512);moon.shadow.camera.left=-360;moon.shadow.camera.right=360;moon.shadow.camera.top=360;moon.shadow.camera.bottom=-360;moon.shadow.camera.far=800;moon.shadow.camera.updateProjectionMatrix();moon.shadow.bias=-0.00025;renderer.shadowMap.enabled=shadows;
   scene.traverse(o=>{if(o.isMesh){o.castShadow=shadows;o.receiveShadow=shadows;}});
   if (settings.fog) { scene.fog = new THREE.FogExp2(0x0a0f1e, 0.0075); } else { scene.fog = null; }
   if (typeof setMasterVolume === 'function') setMasterVolume(settings.volume / 100);
@@ -696,6 +696,7 @@ function updateTrafficCar(t, dt){
   }
   const fx = Math.sin(t.h), fz = Math.cos(t.h);
   t.x += fx * t.speed * dt; t.z += fz * t.speed * dt;
+  for(const other of traffic){if(other===t)continue;const dx=t.x-other.x,dz=t.z-other.z,d=Math.hypot(dx,dz);if(d>0.001&&d<3.55){const nx=dx/d,nz=dz/d,push=(3.55-d)*.52;t.x+=nx*push;t.z+=nz*push;other.x-=nx*push;other.z-=nz*push;t.speed*=.72;other.speed*=.82;t.stop=Math.max(t.stop,.25);other.stop=Math.max(other.stop,.2);}}
   for(const p of peds){if(p.dead)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,d=Math.hypot(dx,dz);if(d<1.9&&t.speed>6){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(12,t.speed*.55));t.speed*=.58;player.wanted=Math.min(5,player.wanted+1);shake=Math.max(shake,.25);}}
   if (t.turnCooldown > 0) t.turnCooldown -= dt;
   const atX = Math.abs(t.x - Math.round((t.x-30)/60)*60 - 30) < 2;
