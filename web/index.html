@@ -382,6 +382,25 @@ function addLandmarkEntry(name,x,z){
 addLandmarkEntry('Старая станция',0,22.2);addLandmarkEntry('Склад №7',180,-163.2);addLandmarkEntry('Грузовой двор',-180,211.5);addLandmarkEntry('Оперный театр',-20,189.5);
 
 /* ================= ИНТЕРЬЕРЫ ЗДАНИЙ ================= */
+(function addLandmarkEntrances(){
+  const mat=new THREE.MeshStandardMaterial({color:0x514b45,roughness:.72,metalness:.18});
+  function add(name,x,z,seed){
+    const frame=new THREE.Group();frame.position.set(x-1.15,0,z);scene.add(frame);
+    const side=new THREE.Mesh(new THREE.BoxGeometry(.16,3.35,.24),mat);side.position.set(0,1.67,0);frame.add(side);
+    const side2=side.clone();side2.position.x=2.3;frame.add(side2);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(2.46,.2,.26),mat);top.position.set(1.15,3.28,0);frame.add(top);
+    const door=new THREE.Group();frame.add(door);
+    const panel=new THREE.Mesh(new THREE.BoxGeometry(2.12,3.02,.14),new THREE.MeshStandardMaterial({color:0x292d34,roughness:.78}));panel.position.set(1.06,1.51,0);door.add(panel);
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),new THREE.MeshStandardMaterial({color:0xc2a46a,metalness:.8}));knob.position.set(1.82,1.45,.1);door.add(knob);
+    const step=new THREE.Mesh(new THREE.BoxGeometry(3,.2,.9),mat);step.position.set(x,.1,z+1.05);scene.add(step);
+    buildingEntrances.push({name,pos:V3(x,0,z+3.1),door,seed});
+  }
+  add('Старая станция',0,19.1,101);
+  add('Грузовой склад',180,-166.8,102);
+  add('Грузовой двор',-180,208.4,103);
+  add('Оперный театр',-20,194.8,104);
+})();
+
 const interiorRoot=new THREE.Group();interiorRoot.position.set(0,0,0);interiorRoot.visible=false;scene.add(interiorRoot);
 const imat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.84});
 function roomBox(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);interiorRoot.add(o);return o;}
