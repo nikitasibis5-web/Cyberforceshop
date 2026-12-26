@@ -116,8 +116,8 @@ scene.add(player);scene.add(player);
 
 // Первое полноценное транспортное средство: посадка, выход и аркадная физика.
 const car=new THREE.Group(),carBody=mat(0x243b49),carTrim=mat(0x111a20),carGlass=new THREE.MeshStandardMaterial({color:0x182d38,metalness:.35,roughness:.22}),rubber=mat(0x101214),lamp=new THREE.MeshStandardMaterial({color:0xffe6b0,emissive:0x8c7042,emissiveIntensity:.7});
-box(car,2.05,.62,4.25,carBody,[0,.78,0]);box(car,1.72,.72,2.15,carGlass,[0,1.39,-.18]);box(car,1.9,.12,1.45,carBody,[0,1.02,-.05]);box(car,2.08,.16,.12,carTrim,[0,.51,2.12]);box(car,2.08,.16,.12,carTrim,[0,.51,-2.12]);
-for(const side of [-1,1]){box(car,.08,.08,.5,lamp,[side*.72,.83,2.14]);box(car,.08,.08,.5,carTrim,[side*.72,.83,-2.14]);}
+rounded(car,2.05,.62,4.25,carBody,[0,.78,0]);rounded(car,1.72,.72,2.15,carGlass,[0,1.39,-.18]);rounded(car,1.9,.12,1.45,carBody,[0,1.02,-.05]);rounded(car,2.08,.16,.12,carTrim,[0,.51,2.12]);rounded(car,2.08,.16,.12,carTrim,[0,.51,-2.12]);
+for(const side of [-1,1]){rounded(car,.08,.08,.5,lamp,[side*.72,.83,2.14]);rounded(car,.08,.08,.5,carTrim,[side*.72,.83,-2.14]);}
 const wheels=[];for(const x of [-1,1])for(const z of [-1.35,1.35]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,14),rubber);w.rotation.z=Math.PI/2;w.position.set(x*1.03,.42,z);car.add(w);wheels.push(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.23,10),metal);hub.rotation.z=Math.PI/2;hub.position.copy(w.position);car.add(hub)}
 scene.add(car);car.position.set(6,0,5);car.rotation.y=Math.PI*.5;let inCar=false,carSpeed=0,carSteer=0;
 function toggleVehicle(){if(!inCar){if(player.position.distanceTo(car.position)>7){toast('Подойдите к автомобилю, чтобы сесть.');return}inCar=true;player.visible=false;carSpeed=0;toast('Вы за рулём. WASD — движение, F — выйти.')}else{inCar=false;player.visible=true;player.position.set(car.position.x+2.7,0,car.position.z);carSpeed=0;toast('Вы вышли из автомобиля.')}}
