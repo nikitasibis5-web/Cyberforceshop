@@ -247,6 +247,7 @@ function halo(color,sx,sy){
 
 /* ================= ГОРОД ================= */
 const BLK=60,N=4;
+const CITY_EXTENT=300;
 const colliders=[];
 const roundColliders=[];
 const lampPoleInstances=[];
@@ -267,6 +268,13 @@ const rnd=rng(1994);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(20,20);t.offset.set(.5,.5);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),new THREE.MeshStandardMaterial({map:t,roughness:.35,metalness:.2}));
   ground.rotation.x=-Math.PI/2;scene.add(ground);
+})();
+(function buildRoadNetwork(){
+ const asphalt=new THREE.MeshStandardMaterial({color:0x171b22,roughness:.96}),laneMat=new THREE.MeshStandardMaterial({color:0xb6a98a,roughness:.8,transparent:true,opacity:.58}),sidewalk=new THREE.MeshStandardMaterial({color:0x30333a,roughness:.92});
+ const roadV=new THREE.InstancedMesh(new THREE.PlaneGeometry(14,600).rotateX(-Math.PI/2),asphalt,9),roadH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,14).rotateX(-Math.PI/2),asphalt,9),curbV=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2,600).rotateX(-Math.PI/2),sidewalk,18),curbH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,2.2).rotateX(-Math.PI/2),sidewalk,18),dashV=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.035,4.2),laneMat,9*38),dashH=new THREE.InstancedMesh(new THREE.BoxGeometry(4.2,.035,.16),laneMat,9*38);
+ const m=new THREE.Matrix4();let vi=0,hi=0,cv=0,ch=0,dv=0,dh=0;
+ for(let i=-4;i<=4;i++){const lane=30+i*60;m.makeTranslation(lane,.025,0);roadV.setMatrixAt(vi++,m);m.makeTranslation(0,.026,lane);roadH.setMatrixAt(hi++,m);for(const side of[-1,1]){m.makeTranslation(lane+side*8.15,.04,0);curbV.setMatrixAt(cv++,m);m.makeTranslation(0,.041,lane+side*8.15);curbH.setMatrixAt(ch++,m);}for(let z=-285;z<=285;z+=15){m.makeTranslation(lane,.055,z);dashV.setMatrixAt(dv++,m);}for(let x=-285;x<=285;x+=15){m.makeTranslation(x,.056,lane);dashH.setMatrixAt(dh++,m);}}
+ roadV.count=vi;roadH.count=hi;curbV.count=cv;curbH.count=ch;dashV.count=dv;dashH.count=dh;scene.add(roadV,roadH,curbV,curbH,dashV,dashH);
 })();
 (function(){
   const r = new THREE.Mesh(new THREE.PlaneGeometry(200, 1400).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color: 0x0a1420, roughness: 0.15, metalness: 0.7}));
@@ -353,7 +361,7 @@ const WAREHOUSE_POS=V3(180,0,-180);
     c.position.set(x,1.3,z);scene.add(c);addCollider(x,z,6,2.5);
   }
 })();
-const AKVA_POS=V3(-180,0,180);
+const FREIGHT_YARD_POS=V3(-180,0,180);
 (function(){
   const dome = new THREE.Mesh(new THREE.SphereGeometry(28, 24, 12, 0, Math.PI*2, 0, Math.PI/2),new THREE.MeshStandardMaterial({color: 0x1a3a5a, roughness: .4, metalness: .6}));
   dome.position.set(-180, 0, 180);scene.add(dome);addCollider(-180, 180, 56, 56);
@@ -502,9 +510,9 @@ scene.add(dan);
 const player = {
   pos: V3(0,0,20), vel: V3(0,0,0), yaw: 0, inCar: false, phase: 0,
   health: 100, maxHealth: 100, money: 0, wanted: 0, wantedEscape:0, lastDamageTime:-100, lastAttack: -10, attackAnim:0, attackSide:1, combo:0,
-  dead: false, yVel: 0, onGround: true, crouch: 0, inCover: false
+  dead: false, yVel: 0, onGround: true, crouch: 0, inCover: false, footstepClock:0, lastSafePos:V3(0,0,20)
 };
-const car = { pos: V3(10,0,33), h: Math.PI/2, speed: 0, vx:0, vz:0, steer: 0, mesh: makeCar(0x8a1c1c, true) };
+const car = { pos: V3(10,0,33), h: Math.PI/2, speed: 0, vx:0, vz:0, steer: 0, condition:100, impactCooldown:0, mesh: makeCar(0x8a1c1c, true) };
 scene.add(car.mesh);
 let insideBuilding=false,buildingReturn=null;
 
@@ -1204,21 +1212,21 @@ function checkMission(){
       {t:4.5,fn:()=>say('На стене мигает аварийный радиотерминал:', 3500)},
       {t:8,fn:()=>say('<i>«Илья, найди диспетчера Седова у старой станции. Он видел состав перед исчезновением.»</i>', 5000)},
       {t:13.5,fn:()=>say('<b>Илья:</b> «Седов...»', 2000)},
-      {t:16,fn:()=>{stage = 'akvapark';setObj('Найди диспетчера Седова у старой станции', 'Синий маркер');setMarker(AKVA_POS, '#05d9e8');}},
+      {t:16,fn:()=>{stage = 'freight_yard';setObj('Найди диспетчера Седова на грузовом дворе', 'Синий маркер');setMarker(FREIGHT_YARD_POS, '#05d9e8');}},
     ]);
   }
-  else if (stage === 'akvapark') {
+  else if (stage === 'freight_yard') {
     if (player.inCar) return;
-    stage = 'akvapark_enter'; hideMarker(); setObj('Разговор с диспетчером Седовым');
+    stage = 'freight_yard_enter'; hideMarker(); setObj('Разговор с диспетчером Седовым');
     addXP(50);
     schedule([
       {t:0.5,fn:()=>say('<b>Седов:</b> «Ветров? Я думал, ты больше не вернёшься.»', 3000)},
       {t:4,fn:()=>say('<b>Илья:</b> «Что произошло с поездом?»', 2000)},
       {t:6,fn:()=>say('<b>Седов:</b> «Состав ушёл по расписанию. Но на конечную не прибыл. В журнале вместо маршрута — пустая строка.»', 4000)},
-      {t:10.5,fn:()=>say('<b>Седов:</b> «Последний сигнал шёл с площади у старого телецентра. Там дежурит человек по прозвищу Маяк.»', 4000)},
+      {t:10.5,fn:()=>say('<b>Седов:</b> «Последний сигнал шёл к площади у Оперного. Там дежурит человек по прозвищу Маяк.»', 4000)},
       {t:15,fn:()=>say('<b>Илья:</b> «Почему ты молчал все эти годы?»', 2000)},
       {t:17.5,fn:()=>say('<b>Седов:</b> «Потому что следующий в списке исчезнувших был я.»', 3000)},
-      {t:21,fn:()=>{stage = 'square';setObj('Найди Маяка', 'Площадь Ленина');setMarker(SQUARE_POS, '#ffd300');}},
+      {t:21,fn:()=>{stage = 'square';setObj('Найди Маяка у Оперного театра', 'Жёлтый маркер');setMarker(SQUARE_POS, '#ffd300');}},
     ]);
   }
   else if (stage === 'square') {
@@ -1337,23 +1345,18 @@ function updatePlayer(dt, ix, iy){
     desiredVZ = dz * targetSpeed;
     player.yaw = lerpAngle(player.yaw, Math.atan2(dx, dz), Math.min(1, dt*12));
   }
-  if (desiredVX !== 0 || desiredVZ !== 0) {
-    player.vel.x += (desiredVX - player.vel.x) * Math.min(1, dt * 8);
-    player.vel.z += (desiredVZ - player.vel.z) * Math.min(1, dt * 8);
-  } else {
-    player.vel.x -= player.vel.x * Math.min(1, dt * 10);
-    player.vel.z -= player.vel.z * Math.min(1, dt * 10);
-    if (Math.abs(player.vel.x) < 0.1) player.vel.x = 0;
-    if (Math.abs(player.vel.z) < 0.1) player.vel.z = 0;
-  }
-  player.pos.x += player.vel.x * dt;
-  player.pos.z += player.vel.z * dt;
+  const response=mg>.05?(wantSprint?10.5:13.5):9.0,blend=1-Math.exp(-response*dt);
+  player.vel.x+=(desiredVX-player.vel.x)*blend;player.vel.z+=(desiredVZ-player.vel.z)*blend;
+  if(mg<.05){const friction=Math.exp(-7.5*dt);player.vel.x*=friction;player.vel.z*=friction;if(Math.hypot(player.vel.x,player.vel.z)<.06)player.vel.set(0,player.vel.y,0);}
+  // Substeps prevent tunnelling through narrow walls on fast diagonal movement.
+  const steps=Math.max(1,Math.ceil(dt/.0125)),sub=dt/steps;
+  for(let i=0;i<steps;i++){player.pos.x+=player.vel.x*sub;const hitX=insideBuilding?collideInterior(player.pos,.45):collideCircle(player.pos,.45);if(hitX)player.vel.x*=.12;player.pos.z+=player.vel.z*sub;const hitZ=insideBuilding?collideInterior(player.pos,.45):collideCircle(player.pos,.45);if(hitZ)player.vel.z*=.12;}
   if (!player.onGround) {
     player.yVel -= GRAVITY * dt;
     player.pos.y += player.yVel * dt;
     const groundY=insideBuilding?-80:0;if(player.pos.y<=groundY){player.pos.y=groundY;player.yVel=0;player.onGround=true;}
   }
-  if(!insideBuilding){collideCircle(player.pos,.45);const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){player.pos.x+=dx/d*(2.3-d);player.pos.z+=dz/d*(2.3-d);}player.pos.x=clamp(player.pos.x,-290,290);player.pos.z=clamp(player.pos.z,-290,290);}else{collideInterior(player.pos,.45);player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
+  if(!insideBuilding){const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){const nx=dx/d,nz=dz/d;player.pos.x+=nx*(2.3-d);player.pos.z+=nz*(2.3-d);const toward=player.vel.x*nx+player.vel.z*nz;if(toward<0){player.vel.x-=nx*toward;player.vel.z-=nz*toward;}}player.pos.x=clamp(player.pos.x,-CITY_EXTENT+10,CITY_EXTENT-10);player.pos.z=clamp(player.pos.z,-CITY_EXTENT+10,CITY_EXTENT-10);}else{player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
   // Анимация
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if(spd>.1){player.phase+=spd*dt*1.8;animHuman(dan,player.phase,Math.min(1,spd/5));}else animHuman(dan,0,0);
@@ -1410,16 +1413,20 @@ function collideCar(c){
   if (c.pos.x > 290) { c.pos.x = 290; hit = true; }
   if (c.pos.z < -290) { c.pos.z = -290; hit = true; }
   if (c.pos.z > 290) { c.pos.z = 290; hit = true; }
-  if(hit){shake=Math.max(shake,clamp(Math.abs(c.speed)/25,0,1));c.speed*=-.25;c.vx*=-.22;c.vz*=-.22;}return hit;
+  if(hit){shake=Math.max(shake,clamp(Math.abs(c.speed)/25,0,1));c.speed*=.42;c.vx*=.38;c.vz*=.38;}return hit;
 }
 function driveCar(c,dt,throttle,steerIn,handbrake){
- const maxF=34,maxR=10,accel=22,brake=46,drag=.52;let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=fz,rz=-fx,longitudinal=(c.vx||0)*fx+(c.vz||0)*fz,lateral=(c.vx||0)*rx+(c.vz||0)*rz;
- if(throttle>.04){if(longitudinal<0)longitudinal=Math.min(0,longitudinal+brake*dt);else longitudinal+=throttle*accel*(1-longitudinal/maxF)*dt;}else if(throttle<-.04){if(longitudinal>0)longitudinal=Math.max(0,longitudinal-brake*(-throttle)*dt);else longitudinal+=throttle*accel*.48*dt;}else longitudinal*=Math.max(0,1-drag*dt);
- if(handbrake){longitudinal*=Math.max(0,1-1.8*dt);lateral*=Math.max(0,1-1.9*dt);}else lateral*=Math.exp(-7.5*dt);
- longitudinal=clamp(longitudinal,-maxR,maxF);const sf=1/(1+Math.abs(longitudinal)/17),maxSteer=handbrake?.72:.58*sf+.08;c.steer+=(-steerIn*maxSteer-c.steer)*Math.min(1,dt*7.5);c.h+=Math.tan(c.steer)*longitudinal/2.85*clamp(Math.abs(longitudinal)/3,0,1)*dt;
- fx=Math.sin(c.h);fz=Math.cos(c.h);rx=fz;rz=-fx;c.vx=fx*longitudinal+rx*lateral;c.vz=fz*longitudinal+rz*lateral;c.speed=longitudinal;c.pos.x+=c.vx*dt;c.pos.z+=c.vz*dt;c.pos.x=clamp(c.pos.x,-290,290);c.pos.z=clamp(c.pos.z,-290,290);const impact=collideCar(c);if(impact&&player.inCar&&Math.abs(longitudinal)>16)damagePlayer(Math.min(24,(Math.abs(longitudinal)-12)*.8));c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;
- const roll=-c.steer*longitudinal*.022;c.mesh.rotation.z+=(roll-c.mesh.rotation.z)*Math.min(1,dt*5);if(c.mesh.userData.wheels){const spin=longitudinal*dt/.35;for(const w of c.mesh.userData.wheels){w.pivot.children[0].rotation.x=(w.pivot.children[0].rotation.x+spin)%(Math.PI*2);if(w.isFront)w.pivot.rotation.y=c.steer;}}if(c.mesh.userData.steeringWheel)c.mesh.userData.steeringWheel.rotation.z=-c.steer*1.8;if(c.mesh.userData.tailLights){const braking=(throttle<-.05&&longitudinal>0)||handbrake;for(const tl of c.mesh.userData.tailLights)tl.material.color.setHex(braking?0xff0000:0x8e1111);}
-}
+ const condition=c.condition??100,wet=settings.rain?.82:1,maxF=34*(.68+condition/312),maxR=10,accel=21*(.72+condition/360),brake=43,drag=.42;
+ let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=fz,rz=-fx,longitudinal=(c.vx||0)*fx+(c.vz||0)*fz,lateral=(c.vx||0)*rx+(c.vz||0)*rz;
+ if(throttle>.04){if(longitudinal<0)longitudinal=Math.min(0,longitudinal+brake*dt);else longitudinal+=throttle*accel*(1-longitudinal/maxF)*dt;}else if(throttle<-.04){if(longitudinal>0)longitudinal=Math.max(0,longitudinal-brake*(-throttle)*dt);else longitudinal+=throttle*accel*.46*dt;}else longitudinal*=Math.exp(-drag*dt);
+ const lateralGrip=handbrake?1.15:7.8*wet;if(handbrake){longitudinal*=Math.exp(-1.35*dt);lateral*=Math.exp(-lateralGrip*dt);}else lateral*=Math.exp(-lateralGrip*dt);
+ longitudinal=clamp(longitudinal,-maxR,maxF);const speedFactor=1/(1+Math.abs(longitudinal)/19),maxSteer=handbrake?.72:.57*speedFactor+.07;c.steer+=(steerIn*maxSteer-c.steer)*(1-Math.exp(-8.5*dt));
+ c.h+=Math.tan(c.steer)*longitudinal/2.85*clamp(Math.abs(longitudinal)/2.5,0,1)*dt;fx=Math.sin(c.h);fz=Math.cos(c.h);rx=fz;rz=-fx;c.vx=fx*longitudinal+rx*lateral;c.vz=fz*longitudinal+rz*lateral;c.speed=longitudinal;
+ const steps=Math.max(1,Math.ceil(dt/.0125)),sub=dt/steps;let impact=false;for(let i=0;i<steps;i++){c.pos.x+=c.vx*sub;c.pos.z+=c.vz*sub;c.pos.x=clamp(c.pos.x,-CITY_EXTENT+5,CITY_EXTENT-5);c.pos.z=clamp(c.pos.z,-CITY_EXTENT+5,CITY_EXTENT-5);if(collideCar(c)){impact=true;c.vx*=.38;c.vz*=.38;c.speed*=.38;}}
+ c.impactCooldown=Math.max(0,(c.impactCooldown||0)-dt);if(impact&&c.impactCooldown<=0){c.condition=Math.max(0,condition-Math.min(18,Math.abs(longitudinal)*.42));c.impactCooldown=.55;shake=Math.max(shake,clamp(Math.abs(longitudinal)/24,0,1));if(c===car&&player.inCar&&Math.abs(longitudinal)>14)damagePlayer(Math.min(30,(Math.abs(longitudinal)-10)*.9));}
+ c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;const roll=-c.steer*longitudinal*.018,pitch=clamp((throttle<-.05&&longitudinal>0?.075:throttle>.05?-.035:0)+Math.abs(lateral)*.008,-.12,.12);c.mesh.rotation.z+=(roll-c.mesh.rotation.z)*(1-Math.exp(-5.5*dt));c.mesh.rotation.x+=(pitch-c.mesh.rotation.x)*(1-Math.exp(-4.5*dt));
+ if(c.mesh.userData.wheels){const spin=longitudinal*dt/.35;for(const w of c.mesh.userData.wheels){w.pivot.children[0].rotation.x=(w.pivot.children[0].rotation.x+spin)%(Math.PI*2);if(w.isFront)w.pivot.rotation.y=c.steer;}}if(c.mesh.userData.steeringWheel)c.mesh.userData.steeringWheel.rotation.z=-c.steer*1.8;if(c.mesh.userData.tailLights){const braking=(throttle<-.05&&longitudinal>0)||handbrake;for(const tl of c.mesh.userData.tailLights)tl.material.color.setHex(braking?0xff0000:0x8e1111);}
+}}
 
 /* ================= ДОЖДЬ ================= */
 const RAIN=2200,rp=new Float32Array(RAIN*6),rx=new Float32Array(RAIN),ry=new Float32Array(RAIN),rz=new Float32Array(RAIN);
