@@ -1012,7 +1012,7 @@ function requestGameFullscreen(){
   try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}
 }
 document.addEventListener('pointerdown',requestGameFullscreen,{once:true});
-$('menuSettingsBtn').onclick=()=>{$('settingsModal').style.display='flex';};
+$('menuSettingsBtn').onclick=openSettings;
 $('menuControlsBtn').onclick=()=>{
   const el=$('menuControls');
   el.style.display=el.style.display==='none'?'block':'none';
