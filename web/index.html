@@ -639,7 +639,8 @@ function updateTrafficCar(t, dt){
     }
     const px = player.inCar ? car.pos.x : player.pos.x, pz = player.inCar ? car.pos.z : player.pos.z;
     const pdx = px - t.x, pdz = pz - t.z, pd = Math.hypot(pdx, pdz);
-    if (pd < 5 && pd > 0.01 && (pdx*fx + pdz*fz)/pd > 0.5) blocked = true;
+    if(pd<5&&pd>.01&&(pdx*fx+pdz*fz)/pd>.5)blocked=true;
+    if(!player.inCar&&pd<1.65&&t.speed>7){const d=pd||1;damagePlayer(16);player.pos.x+=pdx/d*2.2;player.pos.z+=pdz/d*2.2;player.vel.x+=pdx/d*2;player.vel.z+=pdz/d*2;t.speed*=.42;shake=Math.max(shake,.35);say('<span style="color:#ff7373">Вас задел автомобиль</span>',900);}
     for (const p of police) {
       if (p.dead) continue;
       const dx = p.pos.x - t.x, dz = p.pos.z - t.z, d = Math.hypot(dx, dz);
@@ -1161,7 +1162,7 @@ function endGame(){
 
 /* ================= ДЕЙСТВИЯ ================= */
 function nearestBuildingEntry(){if(insideBuilding||player.inCar)return null;let best=null,dist=4.2;for(const b of buildingEntrances){const d=Math.hypot(player.pos.x-b.pos.x,player.pos.z-b.pos.z);if(d<dist){dist=d;best=b;}}return best;}
-function enterBuilding(b){buildingReturn={pos:player.pos.clone(),yaw:player.yaw,entry:b};insideBuilding=true;interiorRoot.visible=true;player.vel.set(0,0,0);player.yVel=0;player.onGround=true;player.pos.set(0,-80,0);player.yaw=0;dan.position.copy(player.pos);dan.visible=true;if(b.door)b.door.rotation.y=-1.05;interiorDoor.rotation.y=-1.05;$('mini').style.display='none';setObj(b.name,'Осмотрись. Нажми F или кнопку действия, чтобы выйти.');say('Дверь закрывается за спиной...',1800);}
+function enterBuilding(b){buildingReturn={pos:player.pos.clone(),yaw:player.yaw,entry:b};insideBuilding=true;interiorRoot.visible=true;wall.color.setHSL((b.seed*.137)%1,.12,.48);floor.color.setHex(b.seed%3===0?0x514b45:b.seed%3===1?0x454a50:0x564638);player.vel.set(0,0,0);player.yVel=0;player.onGround=true;player.pos.set(0,-80,0);player.yaw=0;dan.position.copy(player.pos);dan.visible=true;if(b.door)b.door.rotation.y=-1.05;interiorDoor.rotation.y=-1.05;$('mini').style.display='none';setObj(b.name,'Осмотрись. Нажми F или кнопку действия, чтобы выйти.');say('Дверь закрывается за спиной...',1800);}
 function exitBuilding(){if(!insideBuilding)return;insideBuilding=false;interiorRoot.visible=false;if(buildingReturn){player.pos.copy(buildingReturn.pos);player.yaw=buildingReturn.yaw;if(buildingReturn.entry?.door)buildingReturn.entry.door.rotation.y=0;}interiorDoor.rotation.y=0;buildingReturn=null;dan.position.copy(player.pos);$('mini').style.display='';setObj('Вернись к расследованию');}
 function act(){
   if(state!=='play' || player.dead) return;
@@ -1306,7 +1307,8 @@ let shake = 0;
 function collideCar(c){
   let hit = false;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), p = V3();
-  for(const o of[1.3,-1.3]){p.set(c.pos.x+fx*o,0,c.pos.z+fz*o);const ox=p.x,oz=p.z;if(collideCircle(p,1.15)){c.pos.x+=p.x-ox;c.pos.z+=p.z-oz;hit=true;}}
+  const corners=[[-.78,1.72],[.78,1.72],[-.78,-1.72],[.78,-1.72],[0,1.95],[0,-1.95]];
+  for(const [lx,lz] of corners){p.set(c.pos.x+Math.cos(c.h)*lx+Math.sin(c.h)*lz,0,c.pos.z-Math.sin(c.h)*lx+Math.cos(c.h)*lz);const ox=p.x,oz=p.z;if(collideCircle(p,.62)){c.pos.x+=p.x-ox;c.pos.z+=p.z-oz;hit=true;}}
   if(Math.abs(c.speed)>13){
     for(const o of lampPoleInstances){
       if(o.broken||Math.hypot(c.pos.x-o.x,c.pos.z-o.z)>3.2)continue;
@@ -1323,14 +1325,14 @@ function collideCar(c){
   if (c.pos.x > 290) { c.pos.x = 290; hit = true; }
   if (c.pos.z < -290) { c.pos.z = -290; hit = true; }
   if (c.pos.z > 290) { c.pos.z = 290; hit = true; }
-  if(hit){shake=Math.max(shake,clamp(Math.abs(c.speed)/25,0,1));c.speed*=-.25;c.vx*=-.22;c.vz*=-.22;}
+  if(hit){shake=Math.max(shake,clamp(Math.abs(c.speed)/25,0,1));c.speed*=-.25;c.vx*=-.22;c.vz*=-.22;}return hit;
 }
 function driveCar(c,dt,throttle,steerIn,handbrake){
  const maxF=34,maxR=10,accel=22,brake=46,drag=.52;let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=fz,rz=-fx,longitudinal=(c.vx||0)*fx+(c.vz||0)*fz,lateral=(c.vx||0)*rx+(c.vz||0)*rz;
  if(throttle>.04){if(longitudinal<0)longitudinal=Math.min(0,longitudinal+brake*dt);else longitudinal+=throttle*accel*(1-longitudinal/maxF)*dt;}else if(throttle<-.04){if(longitudinal>0)longitudinal=Math.max(0,longitudinal-brake*(-throttle)*dt);else longitudinal+=throttle*accel*.48*dt;}else longitudinal*=Math.max(0,1-drag*dt);
  if(handbrake){longitudinal*=Math.max(0,1-1.8*dt);lateral*=Math.max(0,1-1.9*dt);}else lateral*=Math.exp(-7.5*dt);
  longitudinal=clamp(longitudinal,-maxR,maxF);const sf=1/(1+Math.abs(longitudinal)/17),maxSteer=handbrake?.72:.58*sf+.08;c.steer+=(steerIn*maxSteer-c.steer)*Math.min(1,dt*7.5);c.h+=Math.tan(c.steer)*longitudinal/2.85*clamp(Math.abs(longitudinal)/3,0,1)*dt;
- fx=Math.sin(c.h);fz=Math.cos(c.h);rx=fz;rz=-fx;c.vx=fx*longitudinal+rx*lateral;c.vz=fz*longitudinal+rz*lateral;c.speed=longitudinal;c.pos.x+=c.vx*dt;c.pos.z+=c.vz*dt;c.pos.x=clamp(c.pos.x,-290,290);c.pos.z=clamp(c.pos.z,-290,290);collideCar(c);c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;
+ fx=Math.sin(c.h);fz=Math.cos(c.h);rx=fz;rz=-fx;c.vx=fx*longitudinal+rx*lateral;c.vz=fz*longitudinal+rz*lateral;c.speed=longitudinal;c.pos.x+=c.vx*dt;c.pos.z+=c.vz*dt;c.pos.x=clamp(c.pos.x,-290,290);c.pos.z=clamp(c.pos.z,-290,290);const impact=collideCar(c);if(impact&&player.inCar&&Math.abs(longitudinal)>16)damagePlayer(Math.min(24,(Math.abs(longitudinal)-12)*.8));c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;
  const roll=-c.steer*longitudinal*.022;c.mesh.rotation.z+=(roll-c.mesh.rotation.z)*Math.min(1,dt*5);if(c.mesh.userData.wheels){const spin=longitudinal*dt/.35;for(const w of c.mesh.userData.wheels){w.pivot.children[0].rotation.x=(w.pivot.children[0].rotation.x+spin)%(Math.PI*2);if(w.isFront)w.pivot.rotation.y=c.steer;}}if(c.mesh.userData.steeringWheel)c.mesh.userData.steeringWheel.rotation.z=-c.steer*1.8;if(c.mesh.userData.tailLights){const braking=(throttle<-.05&&longitudinal>0)||handbrake;for(const tl of c.mesh.userData.tailLights)tl.material.color.setHex(braking?0xff0000:0x8e1111);}
 }
 
