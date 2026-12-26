@@ -187,6 +187,8 @@ function applyGraphics(){
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   resize();
   if (typeof rain !== 'undefined') rain.visible = settings.rain;
+  const shadows=settings.quality==='high';moon.castShadow=shadows;moon.shadow.mapSize.set(shadows?2048:512,shadows?2048:512);renderer.shadowMap.enabled=shadows;
+  scene.traverse(o=>{if(o.isMesh){o.castShadow=shadows;o.receiveShadow=shadows;}});
   if (settings.fog) { scene.fog = new THREE.FogExp2(0x0a0f1e, 0.0075); } else { scene.fog = null; }
   if (typeof setMasterVolume === 'function') setMasterVolume(settings.volume / 100);
   camera.fov = settings.fov; camera.updateProjectionMatrix();
@@ -1137,13 +1139,26 @@ function setMarker(pos, color='#ff3b4a'){
 }
 function hideMarker(){ marker.visible = false; markerTarget = null; }
 
+let seatTransition=null;
+function resetDriverPose(){const u=dan.userData;u.armL.rotation.set(0,0,0);u.armR.rotation.set(0,0,0);u.elbowL.rotation.set(0,0,0);u.elbowR.rotation.set(0,0,0);u.legL.rotation.set(0,0,0);u.legR.rotation.set(0,0,0);u.kneeL.rotation.set(0,0,0);u.kneeR.rotation.set(0,0,0);u.torso.rotation.set(0,0,0);}
+function poseDriver(k){const u=dan.userData;u.armL.rotation.x=-.78*k;u.armR.rotation.x=-.78*k;u.elbowL.rotation.x=-.45*k;u.elbowR.rotation.x=-.45*k;u.legL.rotation.x=-.72*k;u.legR.rotation.x=-.72*k;u.kneeL.rotation.x=1.05*k;u.kneeR.rotation.x=1.05*k;u.torso.rotation.x=-.04*k;}
 function seatDriver(){
-  car.mesh.add(dan);dan.position.set(-.43,.30,-.25);dan.rotation.set(0,0,0);dan.scale.set(1,1,1);dan.visible=true;
-  const u=dan.userData;u.armL.rotation.x=-.78;u.armR.rotation.x=-.78;u.elbowL.rotation.x=-.45;u.elbowR.rotation.x=-.45;u.legL.rotation.x=-.72;u.legR.rotation.x=-.72;u.kneeL.rotation.x=1.05;u.kneeR.rotation.x=1.05;u.torso.rotation.x=-.04;
+  scene.attach(dan);dan.scale.set(1,1,1);dan.position.copy(player.pos);dan.rotation.set(0,player.yaw,0);dan.visible=true;resetDriverPose();
+  seatTransition={type:'enter',elapsed:0,duration:.42,from:dan.position.clone(),fromYaw:dan.rotation.y};
 }
 function standDriver(){
-  scene.add(dan);dan.scale.set(1,1,1);dan.position.copy(player.pos);dan.rotation.set(0,player.yaw,0);
-  const u=dan.userData;u.armL.rotation.set(0,0,0);u.armR.rotation.set(0,0,0);u.elbowL.rotation.set(0,0,0);u.elbowR.rotation.set(0,0,0);u.legL.rotation.set(0,0,0);u.legR.rotation.set(0,0,0);u.kneeL.rotation.set(0,0,0);u.kneeR.rotation.set(0,0,0);u.torso.rotation.set(0,0,0);
+  car.mesh.updateMatrixWorld(true);car.mesh.attach(dan);const from=dan.position.clone(),fromYaw=dan.rotation.y;
+  seatTransition={type:'exit',elapsed:0,duration:.36,from,fromYaw,to:player.pos.clone(),toYaw:player.yaw};
+}
+function updateSeatTransition(dt){
+  if(!seatTransition)return;const tr=seatTransition;tr.elapsed+=dt;const k=smooth(tr.elapsed/tr.duration);
+  if(tr.type==='enter'){
+    const target=car.mesh.localToWorld(V3(-.43,.30,-.25));dan.position.lerpVectors(tr.from,target,k);dan.rotation.y=lerpAngle(tr.fromYaw,car.h,k);poseDriver(k);
+    if(k>=1){car.mesh.attach(dan);dan.position.set(-.43,.30,-.25);dan.rotation.set(0,0,0);poseDriver(1);seatTransition=null;}
+  }else{
+    dan.position.lerpVectors(tr.from,tr.to,k);dan.rotation.y=lerpAngle(tr.fromYaw,tr.toYaw,k);poseDriver(1-k);
+    if(k>=1){dan.position.copy(tr.to);dan.rotation.set(0,tr.toYaw,0);resetDriverPose();seatTransition=null;}
+  }
 }
 function onEnterCar(){
   // Автовключение радио
@@ -1330,8 +1345,7 @@ function updatePlayer(dt, ix, iy){
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if(spd>.1){player.phase+=spd*dt*1.8;animHuman(dan,player.phase,Math.min(1,spd/5));}else animHuman(dan,0,0);
   if(player.attackAnim>0){player.attackAnim=Math.max(0,player.attackAnim-dt);const k=Math.sin((1-player.attackAnim/.34)*Math.PI),arm=player.attackSide>0?dan.userData.armR:dan.userData.armL,elbow=player.attackSide>0?dan.userData.elbowR:dan.userData.elbowL;arm.rotation.x-=k*1.9;elbow.rotation.x-=k*.75;dan.userData.torso.rotation.y=player.attackSide*k*.28;}else dan.userData.torso.rotation.y*=.82;
-  dan.position.copy(player.pos);
-  dan.rotation.y = player.yaw;
+  if(!seatTransition){dan.position.copy(player.pos);dan.rotation.y = player.yaw;}
   // Crouch визуал (сжатие)
   const crouchK = player.crouch;
   dan.scale.y = 1 - crouchK * 0.35;
@@ -1515,6 +1529,7 @@ function update(dt){
       driveCar(car,dt,iy,ix,hb);
       player.pos.copy(car.pos);
     }
+    updateSeatTransition(dt);
 
     if(playing && player.health < player.maxHealth){
       player.health = Math.min(player.maxHealth, player.health + dt * 2);
