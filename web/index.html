@@ -391,6 +391,17 @@ roomBox(2.2,.12,1.2,2.8,-79.25,2.8,wood);for(const x of[1.9,3.7])for(const z of[
 const monitor=new THREE.Mesh(new THREE.BoxGeometry(.95,.58,.08),new THREE.MeshStandardMaterial({color:0x101b23,emissive:0x16394a,emissiveIntensity:.7}));monitor.position.set(2.8,-78.58,2.75);interiorRoot.add(monitor);
 const ceilingLamp=new THREE.PointLight(0xffd9a1,2.4,24);ceilingLamp.position.set(0,-75.5,0);interiorRoot.add(ceilingLamp);const sideLamp=new THREE.PointLight(0x6a9dc7,.8,12);sideLamp.position.set(-5.4,-77.2,1.7);interiorRoot.add(sideLamp);
 const interiorDoor=new THREE.Group();interiorDoor.position.set(-1.35,-80,6.86);interiorRoot.add(interiorDoor);const interiorPanel=new THREE.Mesh(new THREE.BoxGeometry(2.65,3.05,.12),wood);interiorPanel.position.set(1.325,1.52,0);interiorDoor.add(interiorPanel);
+const interiorObstacles=[
+ {x0:-5.3,x1:-1.9,z0:-5.05,z1:-3.95},
+ {x0:2.9,x1:4.7,z0:-5.25,z1:-4.35},
+ {x0:-7,x1:-4.1,z0:1.45,z1:2.15},
+ {x0:1.7,x1:3.9,z0:2.15,z1:3.45}
+];
+function collideInterior(p,r){
+ let hit=false;
+ for(const b of interiorObstacles){if(p.x<b.x0-r||p.x>b.x1+r||p.z<b.z0-r||p.z>b.z1+r)continue;const cx=clamp(p.x,b.x0,b.x1),cz=clamp(p.z,b.z0,b.z1),dx=p.x-cx,dz=p.z-cz,d=Math.hypot(dx,dz);if(d<r&&d>.001){p.x+=dx/d*(r-d);p.z+=dz/d*(r-d);hit=true;}}
+ return hit;
+}
 
 /* ================= МОДЕЛИ ================= */
 const SKIN_TONES = [0xd8a883, 0xc89060, 0xa07850, 0xe8c0a0, 0x885a3a, 0xf0d0b0, 0xb88060, 0x6b4a30];
@@ -1246,9 +1257,9 @@ function updatePlayer(dt, ix, iy){
   if (!player.onGround) {
     player.yVel -= GRAVITY * dt;
     player.pos.y += player.yVel * dt;
-    if (player.pos.y <= 0) { player.pos.y = 0; player.yVel = 0; player.onGround = true; }
+    const groundY=insideBuilding?-80:0;if(player.pos.y<=groundY){player.pos.y=groundY;player.yVel=0;player.onGround=true;}
   }
-  if(!insideBuilding){collideCircle(player.pos,.45);const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){player.pos.x+=dx/d*(2.3-d);player.pos.z+=dz/d*(2.3-d);}player.pos.x=clamp(player.pos.x,-290,290);player.pos.z=clamp(player.pos.z,-290,290);}else{player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
+  if(!insideBuilding){collideCircle(player.pos,.45);const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){player.pos.x+=dx/d*(2.3-d);player.pos.z+=dz/d*(2.3-d);}player.pos.x=clamp(player.pos.x,-290,290);player.pos.z=clamp(player.pos.z,-290,290);}else{collideInterior(player.pos,.45);player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
   // Анимация
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if(spd>.1){player.phase+=spd*dt*1.8;animHuman(dan,player.phase,Math.min(1,spd/5));}else animHuman(dan,0,0);
