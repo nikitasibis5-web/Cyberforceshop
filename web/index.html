@@ -127,7 +127,7 @@
   </div>
   <div id="menuControls" class="menu-controls" style="display:none">
     WASD — движение · Shift — бег · Space — прыжок / удар<br>
-    F — сесть в машину / выйти · C — укрытие · Q/E — радио<br>
+    F — машина / войти в здание / выйти · C — укрытие · Q/E — радио<br>
     Мышь — камера · Колесо мыши — приближение
   </div>
   <p class="menu-foot">ОДИНОЧНАЯ ИГРА · НОВОСИБИРСК · 1998</p>
@@ -245,6 +245,7 @@ function halo(color,sx,sy){
 const BLK=60,N=4;
 const colliders=[];
 const roundColliders=[];
+const buildingEntrances=[];
 const addCollider=(cx,cz,w,d)=>colliders.push({x0:cx-w/2,x1:cx+w/2,z0:cz-d/2,z1:cz+d/2});
 const rnd=rng(1994);
 
@@ -282,6 +283,18 @@ for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
   const mats=wallMats[Math.floor(rnd()*wallMats.length)];
   const b=new THREE.Mesh(buildGeo(w,h,d),mats);b.position.set(cx,h/2,cz);scene.add(b);
   addCollider(cx,cz,w,d);
+  const trim=new THREE.MeshStandardMaterial({color:0x343744,roughness:.72,metalness:.18});
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(w+.7,.55,d+.7),trim);plinth.position.set(cx,.28,cz);scene.add(plinth);
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(w+.9,.28,d+.9),trim);lip.position.set(cx,h+.12,cz);scene.add(lip);
+  const ez=cz+d/2+.16,frame=new THREE.Group();frame.position.set(cx-1.12,0,ez);scene.add(frame);
+  const fm=new THREE.MeshStandardMaterial({color:0x55515a,roughness:.65,metalness:.25});
+  const jamb=new THREE.Mesh(new THREE.BoxGeometry(.16,3.25,.22),fm);jamb.position.set(0,1.62,0);frame.add(jamb);const jamb2=jamb.clone();jamb2.position.x=2.24;frame.add(jamb2);
+  const lintel=new THREE.Mesh(new THREE.BoxGeometry(2.4,.18,.24),fm);lintel.position.set(1.12,3.22,0);frame.add(lintel);
+  const door=new THREE.Group();frame.add(door);const panel=new THREE.Mesh(new THREE.BoxGeometry(2.08,2.92,.12),new THREE.MeshStandardMaterial({color:0x292a31,roughness:.82}));panel.position.set(1.04,1.46,0);door.add(panel);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshStandardMaterial({color:0xb89b57,metalness:.8}));knob.position.set(1.82,1.42,.09);door.add(knob);
+  const step=new THREE.Mesh(new THREE.BoxGeometry(3,.22,.85),trim);step.position.set(cx,.11,ez+1.05);scene.add(step);
+  const lamp=halo('#d8c28a',2.4,1.4);lamp.position.set(cx,3.7,ez+.1);scene.add(lamp);
+  buildingEntrances.push({name:'Жилой дом',pos:V3(cx,0,ez+3.05),door,seed:buildingEntrances.length});
   if(h>42){const w2=w*.6,d2=d*.6,h2=h*.25;const t=new THREE.Mesh(buildGeo(w2,h2,d2),mats);t.position.set(cx,h+h2/2,cz);scene.add(t);beacons.push(cx,h+h2+1,cz);}
   if(rnd()<.7){
     const col=NEON[Math.floor(rnd()*NEON.length)];
@@ -357,6 +370,26 @@ const SQUARE_POS=V3(0, 0, 180);
   fountain.position.set(0, 3, 180); scene.add(fountain);
   const fhl = halo('#7cff4f', 12, 6); fhl.position.set(0, 6, 180); scene.add(fhl);
 })();
+function addLandmarkEntry(name,x,z){
+ const door=new THREE.Group();door.position.set(x-1.05,0,z);scene.add(door);
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(2.05,3,.14),new THREE.MeshStandardMaterial({color:0x3c3430,roughness:.8}));panel.position.set(1.025,1.5,0);door.add(panel);
+ buildingEntrances.push({name,pos:V3(x,0,z+3.1),door,seed:buildingEntrances.length});
+}
+addLandmarkEntry('Старая станция',0,22.2);addLandmarkEntry('Склад №7',180,-163.2);addLandmarkEntry('Грузовой двор',-180,211.5);addLandmarkEntry('Оперный театр',-20,194.8);
+
+/* ================= ИНТЕРЬЕРЫ ЗДАНИЙ ================= */
+const interiorRoot=new THREE.Group();interiorRoot.position.set(0,-80,0);interiorRoot.visible=false;scene.add(interiorRoot);
+const imat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.84});
+function roomBox(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);interiorRoot.add(o);return o;}
+const wall=imat(0x77716a),floor=imat(0x514b45),dark=imat(0x292b31),wood=imat(0x513a2b),metal=imat(0x4b535d);
+roomBox(14,.25,14,0,-80.2,0,floor);roomBox(.25,5.2,14,-7,-77.6,0,wall);roomBox(.25,5.2,14,7,-77.6,0,wall);roomBox(14,5.2,.25,0,-77.6,-7,wall);
+roomBox(4.8,5.2,.25,-4.6,-77.6,7,wall);roomBox(4.8,5.2,.25,4.6,-77.6,7,wall);roomBox(14,.22,14,0,-75,0,dark);
+roomBox(3.4,.9,1.1,-3.6,-79.55,-4.5,wood);roomBox(3.1,.18,1,-3.6,-79.05,-4.5,imat(0x76513a));roomBox(1.8,.85,.85,3.8,-79.58,-4.8,imat(0x343d49));roomBox(1.9,.16,.9,3.8,-79.08,-4.8,imat(0x66717d));
+roomBox(3.2,2.1,.55,-5.7,-78.95,1.8,dark);for(let i=0;i<5;i++)roomBox(3.1,.08,.5,-5.7,-79.8+i*.38,1.8,wood);
+roomBox(2.2,.12,1.2,2.8,-79.25,2.8,wood);for(const x of[1.9,3.7])for(const z of[2.35,3.25])roomBox(.12,1.1,.12,x,-79.65,z,metal);
+const monitor=new THREE.Mesh(new THREE.BoxGeometry(.95,.58,.08),new THREE.MeshStandardMaterial({color:0x101b23,emissive:0x16394a,emissiveIntensity:.7}));monitor.position.set(2.8,-78.58,2.75);interiorRoot.add(monitor);
+const ceilingLamp=new THREE.PointLight(0xffd9a1,2.4,24);ceilingLamp.position.set(0,-75.5,0);interiorRoot.add(ceilingLamp);const sideLamp=new THREE.PointLight(0x6a9dc7,.8,12);sideLamp.position.set(-5.4,-77.2,1.7);interiorRoot.add(sideLamp);
+const interiorDoor=new THREE.Group();interiorDoor.position.set(-1.35,-80,6.86);interiorRoot.add(interiorDoor);const interiorPanel=new THREE.Mesh(new THREE.BoxGeometry(2.65,3.05,.12),wood);interiorPanel.position.set(1.325,1.52,0);interiorDoor.add(interiorPanel);
 
 /* ================= МОДЕЛИ ================= */
 const SKIN_TONES = [0xd8a883, 0xc89060, 0xa07850, 0xe8c0a0, 0x885a3a, 0xf0d0b0, 0xb88060, 0x6b4a30];
@@ -432,6 +465,7 @@ const player = {
 };
 const car = { pos: V3(10,0,33), h: Math.PI/2, speed: 0, vx:0, vz:0, steer: 0, mesh: makeCar(0x8a1c1c, true) };
 scene.add(car.mesh);
+let insideBuilding=false,buildingReturn=null;
 
 /* ================= РАГДОЛЛ ================= */
 const ragdolls = [];
@@ -1044,7 +1078,7 @@ function onEnterCar(){
   }
 }
 function checkMission(){
-  if(state !== 'play' || !markerTarget) return;
+  if(state !== 'play' || insideBuilding || !markerTarget) return;
   const px = player.inCar ? car.pos.x : player.pos.x;
   const pz = player.inCar ? car.pos.z : player.pos.z;
   const d = Math.hypot(px - markerTarget.pos.x, pz - markerTarget.pos.z);
@@ -1095,9 +1129,13 @@ function endGame(){
 }
 
 /* ================= ДЕЙСТВИЯ ================= */
+function nearestBuildingEntry(){if(insideBuilding||player.inCar)return null;let best=null,dist=4.2;for(const b of buildingEntrances){const d=Math.hypot(player.pos.x-b.pos.x,player.pos.z-b.pos.z);if(d<dist){dist=d;best=b;}}return best;}
+function enterBuilding(b){buildingReturn={pos:player.pos.clone(),yaw:player.yaw,entry:b};insideBuilding=true;interiorRoot.visible=true;player.vel.set(0,0,0);player.yVel=0;player.onGround=true;player.pos.set(0,-80,0);player.yaw=0;dan.position.copy(player.pos);dan.visible=true;if(b.door)b.door.rotation.y=-1.05;interiorDoor.rotation.y=-1.05;$('mini').style.display='none';setObj(b.name,'Осмотрись. Нажми F / E для выхода.');say('Дверь закрывается за спиной...',1800);}
+function exitBuilding(){if(!insideBuilding)return;insideBuilding=false;interiorRoot.visible=false;if(buildingReturn){player.pos.copy(buildingReturn.pos);player.yaw=buildingReturn.yaw;if(buildingReturn.entry?.door)buildingReturn.entry.door.rotation.y=0;}interiorDoor.rotation.y=0;buildingReturn=null;dan.position.copy(player.pos);$('mini').style.display='';setObj('Вернись к расследованию');}
 function act(){
   if(state!=='play' || player.dead) return;
-  if(!player.inCar){
+  if(insideBuilding){exitBuilding();return;}
+  if(!player.inCar){const entry=nearestBuildingEntry();if(entry){enterBuilding(entry);return;}
     if(player.pos.distanceTo(car.pos)<5.5){
       player.inCar=true;dan.visible=false;player.pos.copy(car.pos);
       player.crouch = 0;
@@ -1171,7 +1209,7 @@ const GRAVITY = 20;
 function updatePlayer(dt, ix, iy){
   const mg = Math.hypot(ix, iy);
   const crouching = player.crouch > 0.5;
-  const wantSprint = (mg > 0.85) && !crouching && (keys.ShiftLeft || keys.ShiftRight || true);
+  const wantSprint = (mg > 0.85) && !crouching && (keys.ShiftLeft || keys.ShiftRight);
   const baseSpeed = 4.5 * progression.speedMul;
   const sprintSpeed = 8.5 * progression.speedMul;
   const targetSpeed = crouching ? baseSpeed * 0.55 : (wantSprint ? sprintSpeed : baseSpeed);
@@ -1203,11 +1241,7 @@ function updatePlayer(dt, ix, iy){
     player.pos.y += player.yVel * dt;
     if (player.pos.y <= 0) { player.pos.y = 0; player.yVel = 0; player.onGround = true; }
   }
-  collideCircle(player.pos, 0.45);
-  const dx = player.pos.x - car.pos.x, dz = player.pos.z - car.pos.z, d = Math.hypot(dx, dz);
-  if (d < 2.3 && d > 0.01) { player.pos.x += dx/d*(2.3-d); player.pos.z += dz/d*(2.3-d); }
-  player.pos.x = clamp(player.pos.x, -290, 290);
-  player.pos.z = clamp(player.pos.z, -290, 290);
+  if(!insideBuilding){collideCircle(player.pos,.45);const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z,d=Math.hypot(dx,dz);if(d<2.3&&d>.01){player.pos.x+=dx/d*(2.3-d);player.pos.z+=dz/d*(2.3-d);}player.pos.x=clamp(player.pos.x,-290,290);player.pos.z=clamp(player.pos.z,-290,290);}else{player.pos.x=clamp(player.pos.x,-5.7,5.7);player.pos.z=clamp(player.pos.z,-5.7,5.7);}
   // Анимация
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if(spd>.1){player.phase+=spd*dt*1.8;animHuman(dan,player.phase,Math.min(1,spd/5));}else animHuman(dan,0,0);
@@ -1341,9 +1375,7 @@ function update(dt){
   if(marker.visible) marker.material.opacity=.18+.08*Math.sin(time*3);
 
   // Обновление ИИ
-  for (const t of traffic) updateTrafficCar(t, dt);
-  for (const p of peds) updatePed(p, dt);
-  for (const p of police) updatePolice(p, dt);
+  if(!insideBuilding){for(const t of traffic)updateTrafficCar(t,dt);for(const p of peds)updatePed(p,dt);for(const p of police)updatePolice(p,dt);}
   updateRagdolls(dt);
   // Трассеры
   for (let i = tracers.length-1; i >= 0; i--) {
@@ -1391,13 +1423,14 @@ function update(dt){
     }
 
     if(playing){
-      const nearCar = !player.inCar && player.pos.distanceTo(car.pos)<5.5;
+      const nearCar = !insideBuilding&&!player.inCar&&player.pos.distanceTo(car.pos)<5.5;
+      const nearBuilding=!player.inCar&&!insideBuilding&&!!nearestBuildingEntry();
       let nearTraffic = false;
       if(!player.inCar){
         for(const t of traffic){ if(Math.hypot(t.x-player.pos.x, t.z-player.pos.z) < 4.5){ nearTraffic = true; break; } }
       }
-      $('actBtn').style.display=(player.inCar || nearCar || nearTraffic)?'block':'none';
-      $('actBtn').textContent=player.inCar?'ВЫЙТИ':(nearCar?'СЕСТЬ':'УГНАТЬ');
+      $('actBtn').style.display=(insideBuilding||player.inCar||nearCar||nearTraffic||nearBuilding)?'block':'none';
+      $('actBtn').textContent=insideBuilding?'ВЫЙТИ':player.inCar?'ВЫЙТИ':nearBuilding?'ВОЙТИ':(nearCar?'СЕСТЬ':'УГНАТЬ');
       $('hitBtn').style.display=player.inCar?'none':'block';
       $('jumpBtn').style.display=player.inCar?'none':'block';
       $('coverBtn').style.display=player.inCar?'none':'block';
@@ -1436,12 +1469,12 @@ function update(dt){
         if(time-lastDrag>1.5){camYaw=lerpAngle(camYaw,car.h+Math.PI,Math.min(1,dt*2.5));camPitch+=(.22-camPitch)*Math.min(1,dt*1.5);}
       }else{
         tx=player.pos.x;ty=1.6+player.pos.y;tz=player.pos.z;
-        dist = player.crouch > 0.5 ? 4.2 : 5.5;
+        dist = insideBuilding?4.1:(player.crouch > 0.5 ? 4.2 : 5.5);
         lx=tx;ly=ty - (player.crouch > 0.5 ? 0.4 : 0);lz=tz;
       }
       const cp=Math.cos(camPitch),dx=Math.sin(camYaw)*cp,dy=Math.sin(camPitch),dz=Math.cos(camYaw)*cp;
       let k=1,px,pz;
-      for(;k>.12;k-=.1){px=tx+dx*dist*k;pz=tz+dz*dist*k;if(!insideBox(px,pz,.6))break;}
+      for(;k>.12;k-=.1){px=tx+dx*dist*k;pz=tz+dz*dist*k;if(insideBuilding||!insideBox(px,pz,.6))break;}
       cP.set(tx+dx*dist*k,Math.max(.6,ty+dy*dist*k),tz+dz*dist*k);cL.set(lx,ly,lz);
     }
     applyCam(cP,cL,dt);
