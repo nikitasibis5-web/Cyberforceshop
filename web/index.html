@@ -1316,7 +1316,7 @@ function collideCar(c){
       const hidden=new THREE.Matrix4().compose(new THREE.Vector3(o.x,0,o.z),new THREE.Quaternion(),new THREE.Vector3(1,.0001,1));
       o.mesh.setMatrixAt(o.index,hidden);o.mesh.instanceMatrix.needsUpdate=true;
       const fallen=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,9,7),new THREE.MeshStandardMaterial({color:0x252530,metalness:.35,roughness:.72}));
-      fallen.position.set(o.x,.28,o.z);fallen.rotation.z=Math.PI/2;scene.add(fallen);
+      fallen.position.set(o.x,.28,o.z);fallen.rotation.z=Math.PI/2;scene.add(fallen);colliders.push({x0:o.x-4.5,x1:o.x+4.5,z0:o.z-.18,z1:o.z+.18});
       const sparks=halo('#ffd27a',5,5);sparks.position.set(o.x,1,o.z);scene.add(sparks);setTimeout(()=>scene.remove(sparks),500);
       hit=true;break;
     }
