@@ -501,7 +501,7 @@ const dan = makeHuman({coat: 0x5a1a1f, hat: false, hair: true, skin: 0xb88060, h
 scene.add(dan);
 const player = {
   pos: V3(0,0,20), vel: V3(0,0,0), yaw: 0, inCar: false, phase: 0,
-  health: 100, maxHealth: 100, money: 0, wanted: 0, lastAttack: -10, attackAnim:0, attackSide:1, combo:0,
+  health: 100, maxHealth: 100, money: 0, wanted: 0, wantedEscape:0, lastDamageTime:-100, lastAttack: -10, attackAnim:0, attackSide:1, combo:0,
   dead: false, yVel: 0, onGround: true, crouch: 0, inCover: false
 };
 const car = { pos: V3(10,0,33), h: Math.PI/2, speed: 0, vx:0, vz:0, steer: 0, mesh: makeCar(0x8a1c1c, true) };
@@ -578,7 +578,7 @@ function updatePed(p, dt){
 
   if(player.inCar&&!p.dead&&Math.abs(car.speed)>8&&distP<1.9){
     const d=distP||1;p.dead=true;p.state='dead';makeRagdoll(p,dxP/d,dzP/d,Math.min(15,Math.abs(car.speed)*.55));
-    car.speed*=.62;car.vx*=.62;car.vz*=.62;player.wanted=Math.min(5,player.wanted+1);
+    car.speed*=.62;car.vx*=.62;car.vz*=.62;player.wanted=Math.min(5,player.wanted+1);player.wantedEscape=0;
     say('<span style="color:#ffcf55">Столкновение с пешеходом</span>',1500);
     if(player.wanted>=2&&police.length<2)spawnPolice();return;
   }
@@ -697,7 +697,7 @@ function updateTrafficCar(t, dt){
   const fx = Math.sin(t.h), fz = Math.cos(t.h);
   t.x += fx * t.speed * dt; t.z += fz * t.speed * dt;
   for(const other of traffic){if(other===t)continue;const dx=t.x-other.x,dz=t.z-other.z,d=Math.hypot(dx,dz);if(d>0.001&&d<3.55){const nx=dx/d,nz=dz/d,push=(3.55-d)*.52;t.x+=nx*push;t.z+=nz*push;other.x-=nx*push;other.z-=nz*push;t.speed*=.72;other.speed*=.82;t.stop=Math.max(t.stop,.25);other.stop=Math.max(other.stop,.2);}}
-  for(const p of peds){if(p.dead)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,d=Math.hypot(dx,dz);if(d<1.9&&t.speed>6){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(12,t.speed*.55));t.speed*=.58;player.wanted=Math.min(5,player.wanted+1);shake=Math.max(shake,.25);}}
+  for(const p of peds){if(p.dead)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,d=Math.hypot(dx,dz);if(d<1.9&&t.speed>6){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(12,t.speed*.55));t.speed*=.58;player.wanted=Math.min(5,player.wanted+1);player.wantedEscape=0;shake=Math.max(shake,.25);}}
   if (t.turnCooldown > 0) t.turnCooldown -= dt;
   const atX = Math.abs(t.x - Math.round((t.x-30)/60)*60 - 30) < 2;
   const atZ = Math.abs(t.z - Math.round((t.z-30)/60)*60 - 30) < 2;
@@ -721,7 +721,9 @@ function updateTrafficCar(t, dt){
 const police = [];
 const tracers = [];
 function spawnPolice(){
-  for (let i=0; i<2; i++) {
+  const active=police.filter(p=>!p.dead).length;
+  const desired=Math.min(2,Math.max(1,player.wanted));
+  for (let i=active; i<desired; i++) {
     const m = makeCar(0x1a2a5a, false);
     const redL = halo('#ff2020', 5, 3); redL.position.set(0, 1.7, 0); m.add(redL);
     const blueL = halo('#2050ff', 5, 3); blueL.position.set(0, 1.7, 0); blueL.visible = false; m.add(blueL);
@@ -736,7 +738,16 @@ function spawnPolice(){
     });
     m.position.set(px, 0, pz);
   }
-  say('<span style="color:#ff3b4a">⚠ РОЗЫСК! Полиция в пути</span>', 2500);
+  if(active===0)say('<span style="color:#ff3b4a">⚠ РОЗЫСК! Полиция в пути</span>', 2500);
+}
+function clearPolice(){for(const p of police){scene.remove(p.mesh);if(p.footCop)scene.remove(p.footCop);}police.length=0;}
+function updateWanted(dt){
+  if(player.wanted<=0){player.wantedEscape=0;if(police.length)clearPolice();return;}
+  const px=player.inCar?car.pos.x:player.pos.x,pz=player.inCar?car.pos.z:player.pos.z;
+  let nearest=Infinity;for(const p of police){if(p.dead)continue;nearest=Math.min(nearest,Math.hypot(p.pos.x-px,p.pos.z-pz));}
+  if(insideBuilding||nearest>62)player.wantedEscape+=dt;else player.wantedEscape=0;
+  if(player.wantedEscape>=24){player.wanted=Math.max(0,player.wanted-1);player.wantedEscape=0;say(player.wanted?'<span style="color:#ffd36b">Полиция теряет ваш след. Уровень розыска снижен.</span>':'<span style="color:#7cff4f">Розыск снят.</span>',2600);}
+  if(player.wanted>0&&police.filter(p=>!p.dead).length<Math.min(2,player.wanted))spawnPolice();
 }
 
 function shootAt(cop, tx, tz){
@@ -842,6 +853,7 @@ shootAt = function(cop, fromX, fromZ, toX, toZ) {
 
 function damagePlayer(dmg){
   if (player.dead) return;
+  player.lastDamageTime=time;
   player.health -= dmg;
   const dmgEl = $('dmg');
   dmgEl.style.opacity = Math.min(0.7, 1 - player.health/100);
@@ -1255,7 +1267,7 @@ function act(){
       if (currentStation < 0) setStation(0);
       updateRadioHud();
       say('<span style="color:#ffd300">Угнан автомобиль</span>', 2000);
-      player.wanted = Math.min(5, player.wanted + 1);
+      player.wanted = Math.min(5, player.wanted + 1); player.wantedEscape=0;
       if(player.wanted >= 2 && police.length < 2) spawnPolice();
       return;
     }
@@ -1292,7 +1304,7 @@ function attack(){
       hit.dead = true; hit.state = 'dead';
       makeRagdoll(hit, dx/d, dz/d, 6);
       player.money += hit.money;
-      player.wanted = Math.min(5, player.wanted + 1);
+      player.wanted = Math.min(5, player.wanted + 1); player.wantedEscape=0;
       addXP(25);
       say(`<span style="color:#7cff4f">+$${hit.money}</span>`, 1200);
       if(player.wanted >= 2 && police.length < 2) spawnPolice();
@@ -1378,7 +1390,7 @@ function collideCar(c){
   const corners=[[-.78,1.72],[.78,1.72],[-.78,-1.72],[.78,-1.72],[0,1.95],[0,-1.95]];
   for(const [lx,lz] of corners){p.set(c.pos.x+Math.cos(c.h)*lx+Math.sin(c.h)*lz,0,c.pos.z-Math.sin(c.h)*lx+Math.cos(c.h)*lz);const ox=p.x,oz=p.z;if(collideCircle(p,.62)){c.pos.x+=p.x-ox;c.pos.z+=p.z-oz;hit=true;}}
   if(c===car&&player.inCar&&Math.abs(c.speed)>5){
-    for(const p of peds){if(p.dead)continue;const dx=p.pos.x-c.pos.x,dz=p.pos.z-c.pos.z,d=Math.hypot(dx,dz);if(d<2.35){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(16,Math.abs(c.speed)*.58));c.speed*=.68;c.vx*=.68;c.vz*=.68;player.wanted=Math.min(5,player.wanted+1);shake=Math.max(shake,.4);say('<span style="color:#ffcf55">Столкновение с пешеходом</span>',1200);}}}
+    for(const p of peds){if(p.dead)continue;const dx=p.pos.x-c.pos.x,dz=p.pos.z-c.pos.z,d=Math.hypot(dx,dz);if(d<2.35){const n=d||1;p.dead=true;p.state='dead';makeRagdoll(p,dx/n,dz/n,Math.min(16,Math.abs(c.speed)*.58));c.speed*=.68;c.vx*=.68;c.vz*=.68;player.wanted=Math.min(5,player.wanted+1);player.wantedEscape=0;shake=Math.max(shake,.4);say('<span style="color:#ffcf55">Столкновение с пешеходом</span>',1200);}}}
   if(Math.abs(c.speed)>8){
     for(const o of lampPoleInstances){
       if(o.broken||Math.hypot(c.pos.x-o.x,c.pos.z-o.z)>3.2)continue;
@@ -1491,6 +1503,7 @@ function update(dt){
 
   // Обновление ИИ
   if(!insideBuilding){for(const t of traffic)updateTrafficCar(t,dt);for(const p of peds)updatePed(p,dt);for(const p of police)updatePolice(p,dt);}
+  updateWanted(dt);
   updateRagdolls(dt);
   // Трассеры
   for (let i = tracers.length-1; i >= 0; i--) {
@@ -1532,8 +1545,8 @@ function update(dt){
     }
     updateSeatTransition(dt);
 
-    if(playing && player.health < player.maxHealth){
-      player.health = Math.min(player.maxHealth, player.health + dt * 2);
+    if(playing && player.health < player.maxHealth && time-player.lastDamageTime>8){
+      player.health = Math.min(player.maxHealth, player.health + dt * 1.5);
       const dmgEl = $('dmg');
       dmgEl.style.opacity = Math.max(0, 1 - player.health/100) * 0.7;
     }
