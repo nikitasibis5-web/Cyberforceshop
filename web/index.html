@@ -1050,7 +1050,7 @@ $('respawnBtn').onclick=()=>{
   player.health = progression.maxHealth; player.dead = false; player.wanted = 0;
   player.money = Math.floor(player.money * 0.5);
   player.pos.set(30, 0, 0); player.vel.set(0,0,0); player.crouch = 0;
-  player.inCar = false; dan.visible = true; dan.rotation.x = 0;
+  player.inCar=false;standDriver();dan.rotation.x=0;
   for(const p of police){ scene.remove(p.mesh); if(p.footCop) scene.remove(p.footCop); }
   police.length = 0;
   for (const r of ragdolls) { /* оставляем на память */ }
@@ -1094,6 +1094,14 @@ function setMarker(pos, color='#ff3b4a'){
 }
 function hideMarker(){ marker.visible = false; markerTarget = null; }
 
+function seatDriver(){
+  car.mesh.add(dan);dan.position.set(-.43,.25,-.25);dan.rotation.set(0,0,0);dan.scale.set(.78,.78,.78);dan.visible=true;
+  const u=dan.userData;u.armL.rotation.x=-.78;u.armR.rotation.x=-.78;u.elbowL.rotation.x=-.45;u.elbowR.rotation.x=-.45;u.legL.rotation.x=-.72;u.legR.rotation.x=-.72;u.kneeL.rotation.x=1.05;u.kneeR.rotation.x=1.05;u.torso.rotation.x=-.04;
+}
+function standDriver(){
+  scene.add(dan);dan.scale.set(1,1,1);dan.position.copy(player.pos);dan.rotation.set(0,player.yaw,0);
+  const u=dan.userData;u.armL.rotation.set(0,0,0);u.armR.rotation.set(0,0,0);u.elbowL.rotation.set(0,0,0);u.elbowR.rotation.set(0,0,0);u.legL.rotation.set(0,0,0);u.legR.rotation.set(0,0,0);u.kneeL.rotation.set(0,0,0);u.kneeR.rotation.set(0,0,0);u.torso.rotation.set(0,0,0);
+}
 function onEnterCar(){
   // Автовключение радио
   if (currentStation < 0) setStation(0);
@@ -1170,7 +1178,7 @@ function act(){
   if(insideBuilding){exitBuilding();return;}
   if(!player.inCar){const entry=nearestBuildingEntry();if(entry){enterBuilding(entry);return;}
     if(player.pos.distanceTo(car.pos)<5.5){
-      player.inCar=true;dan.visible=false;car.vx=0;car.vz=0;car.speed=0;player.pos.copy(car.pos);
+      player.inCar=true;car.vx=0;car.vz=0;car.speed=0;player.pos.copy(car.pos);seatDriver();
       player.crouch = 0;
       onEnterCar(); return;
     }
@@ -1184,7 +1192,7 @@ function act(){
       scene.remove(bestT.mesh);
       const idx = traffic.indexOf(bestT);
       if(idx >= 0) { traffic.splice(idx, 1); traffic.push(spawnTrafficCar()); }
-      player.inCar = true; dan.visible = false; player.crouch = 0;
+      player.inCar=true;player.crouch=0;car.mesh.position.set(car.pos.x,0,car.pos.z);car.mesh.rotation.y=car.h;seatDriver();
       if (currentStation < 0) setStation(0);
       updateRadioHud();
       say('<span style="color:#ffd300">Угнан автомобиль</span>', 2000);
@@ -1194,7 +1202,7 @@ function act(){
     }
   } else if(Math.abs(car.speed)<6){
     player.pos.set(car.pos.x+Math.cos(car.h)*2.8,0,car.pos.z-Math.sin(car.h)*2.8);
-    player.inCar=false;dan.visible=true;player.yaw=car.h;camYaw=car.h+Math.PI;car.speed=0;car.vx=0;car.vz=0;
+    player.inCar=false;player.yaw=car.h;standDriver();camYaw=car.h+Math.PI;car.speed=0;car.vx=0;car.vz=0;
     updateRadioHud();
   }
 }
