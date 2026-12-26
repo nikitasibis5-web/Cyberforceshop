@@ -271,10 +271,10 @@ const rnd=rng(1994);
 })();
 (function buildRoadNetwork(){
  const asphalt=new THREE.MeshStandardMaterial({color:0x171b22,roughness:.96}),laneMat=new THREE.MeshStandardMaterial({color:0xb6a98a,roughness:.8,transparent:true,opacity:.58}),sidewalk=new THREE.MeshStandardMaterial({color:0x30333a,roughness:.92});
- const roadV=new THREE.InstancedMesh(new THREE.PlaneGeometry(14,600).rotateX(-Math.PI/2),asphalt,9),roadH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,14).rotateX(-Math.PI/2),asphalt,9),curbV=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2,600).rotateX(-Math.PI/2),sidewalk,18),curbH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,2.2).rotateX(-Math.PI/2),sidewalk,18),dashV=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.035,4.2),laneMat,9*38),dashH=new THREE.InstancedMesh(new THREE.BoxGeometry(4.2,.035,.16),laneMat,9*38);
+ const roadV=new THREE.InstancedMesh(new THREE.PlaneGeometry(14,600).rotateX(-Math.PI/2),asphalt,9),roadH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,14).rotateX(-Math.PI/2),asphalt,9),curbV=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2,600).rotateX(-Math.PI/2),sidewalk,18),curbH=new THREE.InstancedMesh(new THREE.PlaneGeometry(600,2.2).rotateX(-Math.PI/2),sidewalk,18),dashV=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.035,4.2),laneMat,9*39),dashH=new THREE.InstancedMesh(new THREE.BoxGeometry(4.2,.035,.16),laneMat,9*39);
  const m=new THREE.Matrix4();let vi=0,hi=0,cv=0,ch=0,dv=0,dh=0;
  for(let i=-4;i<=4;i++){const lane=30+i*60;m.makeTranslation(lane,.025,0);roadV.setMatrixAt(vi++,m);m.makeTranslation(0,.026,lane);roadH.setMatrixAt(hi++,m);for(const side of[-1,1]){m.makeTranslation(lane+side*8.15,.04,0);curbV.setMatrixAt(cv++,m);m.makeTranslation(0,.041,lane+side*8.15);curbH.setMatrixAt(ch++,m);}for(let z=-285;z<=285;z+=15){m.makeTranslation(lane,.055,z);dashV.setMatrixAt(dv++,m);}for(let x=-285;x<=285;x+=15){m.makeTranslation(x,.056,lane);dashH.setMatrixAt(dh++,m);}}
- roadV.count=vi;roadH.count=hi;curbV.count=cv;curbH.count=ch;dashV.count=dv;dashH.count=dh;scene.add(roadV,roadH,curbV,curbH,dashV,dashH);
+ roadV.count=vi;roadH.count=hi;curbV.count=cv;curbH.count=ch;dashV.count=dv;dashH.count=dh;for(const mesh of[roadV,roadH,curbV,curbH,dashV,dashH])mesh.instanceMatrix.needsUpdate=true;scene.add(roadV,roadH,curbV,curbH,dashV,dashH);
 })();
 (function(){
   const r = new THREE.Mesh(new THREE.PlaneGeometry(200, 1400).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color: 0x0a1420, roughness: 0.15, metalness: 0.7}));
@@ -1382,7 +1382,7 @@ function collideCar(c){
   if(hit){shake=Math.max(shake,clamp(Math.abs(c.speed)/25,0,1));c.speed*=.42;c.vx*=.38;c.vz*=.38;}return hit;
 }
 function driveCar(c,dt,throttle,steerIn,handbrake){
- const condition=c.condition??100,wet=settings.rain?.82:1,maxF=34*(.68+condition/312),maxR=10,accel=21*(.72+condition/360),brake=43,drag=.42;
+ const condition=c.condition??100,wet=settings.rain ? .82 : 1,maxF=34*(.68+condition/312),maxR=10,accel=21*(.72+condition/360),brake=43,drag=.42;
  let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=fz,rz=-fx,longitudinal=(c.vx||0)*fx+(c.vz||0)*fz,lateral=(c.vx||0)*rx+(c.vz||0)*rz;
  if(throttle>.04){if(longitudinal<0)longitudinal=Math.min(0,longitudinal+brake*dt);else longitudinal+=throttle*accel*(1-longitudinal/maxF)*dt;}else if(throttle<-.04){if(longitudinal>0)longitudinal=Math.max(0,longitudinal-brake*(-throttle)*dt);else longitudinal+=throttle*accel*.46*dt;}else longitudinal*=Math.exp(-drag*dt);
  const lateralGrip=handbrake?1.15:7.8*wet;if(handbrake){longitudinal*=Math.exp(-1.35*dt);lateral*=Math.exp(-lateralGrip*dt);}else lateral*=Math.exp(-lateralGrip*dt);
@@ -1392,7 +1392,7 @@ function driveCar(c,dt,throttle,steerIn,handbrake){
  c.impactCooldown=Math.max(0,(c.impactCooldown||0)-dt);if(impact&&c.impactCooldown<=0){c.condition=Math.max(0,condition-Math.min(18,Math.abs(longitudinal)*.42));c.impactCooldown=.55;shake=Math.max(shake,clamp(Math.abs(longitudinal)/24,0,1));if(c===car&&player.inCar&&Math.abs(longitudinal)>14)damagePlayer(Math.min(30,(Math.abs(longitudinal)-10)*.9));}
  c.mesh.position.set(c.pos.x,0,c.pos.z);c.mesh.rotation.y=c.h;const roll=-c.steer*longitudinal*.018,pitch=clamp((throttle<-.05&&longitudinal>0?.075:throttle>.05?-.035:0)+Math.abs(lateral)*.008,-.12,.12);c.mesh.rotation.z+=(roll-c.mesh.rotation.z)*(1-Math.exp(-5.5*dt));c.mesh.rotation.x+=(pitch-c.mesh.rotation.x)*(1-Math.exp(-4.5*dt));
  if(c.mesh.userData.wheels){const spin=longitudinal*dt/.35;for(const w of c.mesh.userData.wheels){w.pivot.children[0].rotation.x=(w.pivot.children[0].rotation.x+spin)%(Math.PI*2);if(w.isFront)w.pivot.rotation.y=c.steer;}}if(c.mesh.userData.steeringWheel)c.mesh.userData.steeringWheel.rotation.z=-c.steer*1.8;if(c.mesh.userData.tailLights){const braking=(throttle<-.05&&longitudinal>0)||handbrake;for(const tl of c.mesh.userData.tailLights)tl.material.color.setHex(braking?0xff0000:0x8e1111);}
-}}
+}
 
 /* ================= ДОЖДЬ ================= */
 const RAIN=2200,rp=new Float32Array(RAIN*6),rx=new Float32Array(RAIN),ry=new Float32Array(RAIN),rz=new Float32Array(RAIN);
