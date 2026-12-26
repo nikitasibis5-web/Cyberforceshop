@@ -46,13 +46,10 @@
 - Added serial request pacing, OSM object de-duplication, resume support and atomic output writes.
 
 
-## City and systems pass
-- Added a structured road network with asphalt lanes, sidewalks and dashed lane markings.
-- Reworked player movement with acceleration, friction and substep collision resolution.
-- Reworked vehicle grip, steering response, braking, handbrake slip, body roll/pitch and collision damage condition.
-- Re-aligned story markers with the actual doors used by the prologue.
-- Made warehouse, freight-yard and opera scenes require entering their corresponding buildings.
-- Updated the prologue continuity document and clarified that the browser city remains a stylized blockout rather than a verified street-accurate Novosibirsk map.
-
-- Added distinct procedural city zones with different building heights, proportions, palettes and local signage.
-- Added visible vehicle condition feedback and engine smoke as collision damage accumulates.
+## Browser prototype — selective rebuild
+- Restored the structured road grid with asphalt lanes, sidewalks and dashed lane markings.
+- Added distinct procedural city districts with different building heights, proportions, facade palettes and district-specific signage.
+- Improved on-foot movement with frame-rate-independent acceleration and braking, small collision substeps, and velocity correction against obstacles.
+- Kept the browser map explicitly labelled as a stylized blockout, not a geographically accurate Novosibirsk map.
+- Vehicle damage feedback, advanced vehicle handling, and mission-to-interior gating are not included in this selective merge; they remain future work.
+- Validation: JavaScript syntax check passed. Browser runtime and mobile performance tests are still required.
